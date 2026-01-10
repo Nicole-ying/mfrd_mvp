@@ -1,0 +1,16 @@
+def reward(obs, action, next_obs, info):
+    forward_vel = next_obs[0]
+    energy = sum(a**2 for a in action)
+    # approximate tanh: x/(1+|x|)
+    tanh_approx = forward_vel/(1+abs(forward_vel))
+    scaled_vel = 5.0*tanh_approx
+    total = scaled_vel - 0.1*energy
+    total = max(-10, min(10, total))
+    components = {
+        'forward_vel': forward_vel,
+        'tanh_approx': tanh_approx,
+        'scaled_vel': scaled_vel,
+        'energy': energy,
+        'total': total
+    }
+    return total, components

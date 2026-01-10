@@ -1,0 +1,9 @@
+{
+  "name": "Energy-Heavy Penalty",
+  "description": "Increases the penalty on energy to encourage more efficient walking.",
+  "code": "def reward(obs, action, next_obs, info):\n    forward_vel = next_obs[0]\n    energy = sum(a**2 for a in action)\n    total = forward_vel - 0.2*energy\n    total = max(-10, min(10, total))\n    components = {\n        'forward_vel': forward_vel,\n        'energy': energy,\n        'total': total\n    }\n    return total, components",
+  "notes": {
+    "scaling": "clip to [-10,10]",
+    "expected_effect": "promotes energy-efficient locomotion"
+  }
+}

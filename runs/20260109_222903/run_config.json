@@ -1,0 +1,54 @@
+{
+  "env_id": "BipedalWalker-v3",
+  "seed": 0,
+  "n_envs": 4,
+  "device": "cpu",
+  "ppo": {
+    "policy": "MlpPolicy",
+    "n_steps": 2048,
+    "batch_size": 64,
+    "n_epochs": 10,
+    "gamma": 0.99,
+    "learning_rate": 0.0003,
+    "ent_coef": 0.0,
+    "vf_coef": 0.5,
+    "clip_range": 0.2
+  },
+  "llm": {
+    "backend": "ollama",
+    "temperature": 0.7,
+    "max_tokens": 4096,
+    "openai_model": "gpt-4.1-mini",
+    "ollama_model": "gpt-oss:20b",
+    "openai_api_base": null,
+    "ollama_host": "http://localhost:11434",
+    "save_prompts": true,
+    "save_llm_response": true,
+    "use_llm_reflection": true
+  },
+  "search": {
+    "k_min": 6,
+    "k_max": 10
+  },
+  "budget": {
+    "iterations": 5,
+    "short_train_steps": 50000,
+    "long_train_steps": 200000,
+    "long_train_topk": 2
+  },
+  "eval": {
+    "eval_episodes": 5,
+    "num_evals": 5,
+    "final_eval_episodes": 10
+  },
+  "logging": {
+    "log_dir": "runs",
+    "tensorboard": true,
+    "save_evals_json": true,
+    "save_env_snapshot": true
+  },
+  "stm_keep_topk": 2,
+  "stm_keep_failures": 1,
+  "ltm_write_improvement_threshold": 10.0,
+  "ltm_max_entries": 500
+}

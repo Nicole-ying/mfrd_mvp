@@ -1,0 +1,20 @@
+def reward(obs, action, next_obs, info):
+    forward = next_obs[0] - obs[0]
+    height = next_obs[2]
+    height_penalty = 0.0 if height > 0.7 else 1.0 - height
+    foot_contact = next_obs[5]
+    foot_penalty = -0.5 if foot_contact < 0.5 else 0.0
+    total = forward + height_penalty + foot_penalty
+    if total > 10:
+        total = 10
+    if total < -10:
+        total = -10
+    components = {
+        'forward': forward,
+        'height': height,
+        'height_penalty': height_penalty,
+        'foot_contact': foot_contact,
+        'foot_penalty': foot_penalty,
+        'total': total
+    }
+    return total, components

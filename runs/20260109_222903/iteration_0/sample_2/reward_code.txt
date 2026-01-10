@@ -1,0 +1,15 @@
+def reward(obs, action, next_obs, info):
+    forward_vel = next_obs[0]
+    lateral_vel = next_obs[1]
+    energy = sum(a**2 for a in action)
+    lateral_penalty = -0.05*abs(lateral_vel)
+    total = forward_vel - 0.1*energy + lateral_penalty
+    total = max(-10, min(10, total))
+    components = {
+        'forward_vel': forward_vel,
+        'lateral_vel': lateral_vel,
+        'energy': energy,
+        'lateral_penalty': lateral_penalty,
+        'total': total
+    }
+    return total, components

@@ -1,0 +1,15 @@
+def reward(obs, action, next_obs, info):
+    forward_vel = next_obs[0]
+    angle = next_obs[2]
+    energy = sum(a**2 for a in action)
+    angle_penalty = -5.0*abs(angle)
+    total = forward_vel - 0.1*energy + angle_penalty
+    total = max(-10, min(10, total))
+    components = {
+        'forward_vel': forward_vel,
+        'angle': angle,
+        'energy': energy,
+        'angle_penalty': angle_penalty,
+        'total': total
+    }
+    return total, components

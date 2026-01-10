@@ -1,0 +1,9 @@
+{
+  "name": "Bounded Observation Penalty",
+  "description": "Penalizes if any observation component goes outside a reasonable range.",
+  "code": "def reward(obs, action, next_obs, info):\n    forward_vel = next_obs[0]\n    energy = sum(a**2 for a in action)\n    out_of_bounds = 0\n    for val in next_obs:\n        if val < -10 or val > 10:\n            out_of_bounds += 1\n    penalty = -0.5*out_of_bounds\n    total = forward_vel - 0.1*energy + penalty\n    total = max(-10, min(10, total))\n    components = {\n        'forward_vel': forward_vel,\n        'energy': energy,\n        'out_of_bounds': out_of_bounds,\n        'penalty': penalty,\n        'total': total\n    }\n    return total, components",
+  "notes": {
+    "scaling": "clip to [-10,10]",
+    "expected_effect": "discourages extreme observation values"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Speed+Energy+Contact",
+  "description": "Focuses on forward speed, penalizes high speed magnitude and control effort, rewards foot contact.",
+  "code": "def reward(obs, action, next_obs, info):\n    forward_reward = 4 * obs[2]\n    forward_acc_reward = 0\n    contact_reward = 1 * (obs[4] + obs[5])\n    stability_penalty = 0.5 * abs(obs[2])\n    action_penalty = 0.05 * sum(abs(a) for a in action)\n    total = forward_reward + contact_reward - stability_penalty - action_penalty\n    total = max(-10, min(10, total))\n    return total, {\n        'forward_reward': forward_reward,\n        'forward_acc_reward': forward_acc_reward,\n        'stability_penalty': stability_penalty,\n        'action_penalty': action_penalty,\n        'contact_reward': contact_reward,\n        'total': total\n    }",
+  "notes": {
+    "scaling": "Speed is rewarded; high speed penalized; action energy penalized; contact bonus small.",
+    "expected_effect": "Encourages efficient forward motion with controlled speed and energy use."
+  }
+}

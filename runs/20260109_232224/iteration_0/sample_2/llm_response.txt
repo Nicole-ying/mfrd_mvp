@@ -1,0 +1,9 @@
+{
+  "name": "Add Forward Acceleration Reward",
+  "description": "Encourages not just speed but also increasing speed.",
+  "code": "def reward(obs, action, next_obs, info):\n    forward_reward = 4 * obs[2]\n    accel = next_obs[2] - obs[2]\n    forward_acc_reward = 2 * accel\n    stability_penalty = 3 * abs(obs[0])\n    action_penalty = 0.02 * (abs(action[0]) + abs(action[1]) + abs(action[2]) + abs(action[3]))\n    right_contact = obs[8]\n    left_contact = obs[13]\n    contact_reward = 1.0 if right_contact != left_contact else 0.0\n    total = forward_reward + forward_acc_reward - stability_penalty - action_penalty + contact_reward\n    if total > 10: total = 10\n    if total < -10: total = -10\n    components = {\n        \"forward_reward\": forward_reward,\n        \"forward_acc_reward\": forward_acc_reward,\n        \"stability_penalty\": stability_penalty,\n        \"action_penalty\": action_penalty,\n        \"contact_reward\": contact_reward,\n        \"total\": total\n    }\n    return total, components",
+  "notes": {
+    "scaling": "Acceleration reward small to keep within bounds",
+    "expected_effect": "Encourages smooth acceleration rather than sudden bursts"
+  }
+}

@@ -1,0 +1,9 @@
+def reward(obs, action, next_obs, info):
+    forward = next_obs[0] - obs[0]
+    alive = 1.0
+    torque = sum(abs(a) for a in action) * 0.1
+    total = forward + alive - torque
+    if total > 10: total = 10
+    if total < -10: total = -10
+    components = {'forward': forward, 'alive': alive, 'torque': torque, 'total': total}
+    return total, components

@@ -1,0 +1,16 @@
+def reward(obs, action, next_obs, info):
+    forward_reward = 4 * obs[2]
+    forward_acc_reward = 2 * (next_obs[2] - obs[2])
+    contact_reward = 1 * (obs[4] + obs[5])
+    stability_penalty = 0.5 * abs(obs[2] - next_obs[2])
+    action_penalty = 0.05 * sum(abs(a) for a in action)
+    total = forward_reward + forward_acc_reward + contact_reward - stability_penalty - action_penalty
+    total = max(-10, min(10, total))
+    return total, {
+        'forward_reward': forward_reward,
+        'forward_acc_reward': forward_acc_reward,
+        'stability_penalty': stability_penalty,
+        'action_penalty': action_penalty,
+        'contact_reward': contact_reward,
+        'total': total
+    }

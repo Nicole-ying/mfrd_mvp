@@ -1,0 +1,9 @@
+{
+  "name": "Contact Difference Reward",
+  "description": "Rewards any difference in leg contact (one leg on ground, one in air).",
+  "code": "def reward(obs, action, next_obs, info):\n    forward_reward = 4 * obs[2]\n    stability_penalty = 3 * abs(obs[0])\n    action_penalty = 0.02 * (abs(action[0]) + abs(action[1]) + abs(action[2]) + abs(action[3]))\n    right_contact = obs[8]\n    left_contact = obs[13]\n    contact_reward = 2.0 * abs(right_contact - left_contact)\n    total = forward_reward - stability_penalty - action_penalty + contact_reward\n    if total > 10: total = 10\n    if total < -10: total = -10\n    components = {\n        \"forward_reward\": forward_reward,\n        \"stability_penalty\": stability_penalty,\n        \"action_penalty\": action_penalty,\n        \"contact_reward\": contact_reward,\n        \"total\": total\n    }\n    return total, components",
+  "notes": {
+    "scaling": "Large contact reward to encourage alternation",
+    "expected_effect": "Promotes natural stepping gait"
+  }
+}

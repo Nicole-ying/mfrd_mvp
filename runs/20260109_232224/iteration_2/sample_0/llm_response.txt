@@ -1,0 +1,9 @@
+{
+  "name": "ForwardSpeed+Contact",
+  "description": "Reward forward speed and foot contact, penalize action effort and velocity magnitude.",
+  "code": "def reward(obs, action, next_obs, info):\n    # Forward displacement\n    delta_x = next_obs[0] - obs[0]\n    forward_reward = 0.5 * delta_x\n    # Forward acceleration\n    delta_vx = next_obs[2] - obs[2]\n    forward_acc_reward = 0.5 * delta_vx\n    # Stability penalty: high linear velocities\n    stability_penalty = 0.5 * abs(next_obs[2]) + 0.5 * abs(next_obs[3])\n    # Action effort penalty\n    action_penalty = 0.01 * sum(abs(a) for a in action)\n    # Foot contact reward (indices 6–9 contain contact sensors)\n    contact_reward = 0.5 * sum(next_obs[6:10])\n    total = forward_reward + forward_acc_reward + contact_reward - stability_penalty - action_penalty\n    # Clip to [-10, 10]\n    if total > 10.0:\n        total = 10.0\n    elif total < -10.0:\n        total = -10.0\n    return total, {\"forward_reward\": forward_reward,\n                    \"forward_acc_reward\": forward_acc_reward,\n                    \"stability_penalty\": stability_penalty,\n                    \"action_penalty\": action_penalty,\n                    \"contact_reward\": contact_reward,\n                    \"total\": total}\n",
+  "notes": {
+    "scaling": "0.5 for forward terms, 0.5 for penalties, 0.01 for action, 0.5 for contact",
+    "expected_effect": "Encourages steady forward motion with moderate foot contact while discouraging large actions and high velocities."
+  }
+}

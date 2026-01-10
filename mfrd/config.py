@@ -23,6 +23,7 @@ class LLMConfig(BaseModel):
     ollama_host: str = "http://localhost:11434"
     save_prompts: bool = True
     save_llm_response: bool = True
+    use_llm_reflection: bool = True  # Use LLM for generating reflections
 
 class SearchConfig(BaseModel):
     k_min: int = 6

@@ -1,0 +1,9 @@
+{
+  "name": "Forward + Alive + Torque",
+  "description": "Adds alive bonus and torque penalty to encourage efficient locomotion.",
+  "code": "def reward(obs, action, next_obs, info):\n    forward = next_obs[0] - obs[0]\n    alive = 1.0\n    torque = sum(abs(a) for a in action) * 0.1\n    total = forward + alive - torque\n    if total > 10: total = 10\n    if total < -10: total = -10\n    components = {'forward': forward, 'alive': alive, 'torque': torque, 'total': total}\n    return total, components",
+  "notes": {
+    "scaling": "Adds alive bonus and torque penalty to encourage efficient locomotion.",
+    "expected_effect": "Balances speed with energy consumption."
+  }
+}

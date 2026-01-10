@@ -1,0 +1,24 @@
+def reward(obs, action, next_obs, info):
+    # extract key components from next observation
+    forward_vel = next_obs[0]
+    lateral_vel = next_obs[1]
+    angle = next_obs[2]
+    # compute energy expenditure
+    energy = sum(a**2 for a in action)
+    # penalty if body is too tilted (possible fall)
+    fall_penalty = 0.0
+    if abs(angle) > 0.5:
+        fall_penalty = -5.0
+    # total reward
+    total = forward_vel - 0.1*energy + fall_penalty
+    # clip to [-10, 10]
+    total = max(-10, min(10, total))
+    components = {
+        'forward_vel': forward_vel,
+        'lateral_vel': lateral_vel,
+        'angle': angle,
+        'energy': energy,
+        'fall_penalty': fall_penalty,
+        'total': total
+    }
+    return total, components

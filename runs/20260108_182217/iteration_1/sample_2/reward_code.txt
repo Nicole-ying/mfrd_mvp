@@ -1,0 +1,14 @@
+def reward(obs, action, next_obs, info):
+    forward = next_obs[0] - obs[0]
+    energy_penalty = sum(a*a for a in action) * 0.05
+    total = forward + energy_penalty
+    if total > 10:
+        total = 10
+    if total < -10:
+        total = -10
+    components = {
+        'forward': forward,
+        'energy_penalty': energy_penalty,
+        'total': total
+    }
+    return total, components

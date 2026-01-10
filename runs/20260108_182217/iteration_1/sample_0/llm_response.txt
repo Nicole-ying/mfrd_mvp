@@ -1,0 +1,9 @@
+{
+  "name": "Basic Forward + Height Penalty",
+  "description": "Encourages forward motion while penalizing loss of height. No alive component used.",
+  "code": "def reward(obs, action, next_obs, info):\n    forward = next_obs[0] - obs[0]\n    height = next_obs[2]\n    height_penalty = 0.0 if height > 0.7 else 1.0 - height\n    action_penalty = sum(abs(a) for a in action) * 0.1\n    total = forward + action_penalty + height_penalty\n    if total > 10:\n        total = 10\n    if total < -10:\n        total = -10\n    components = {\n        'forward': forward,\n        'height': height,\n        'height_penalty': height_penalty,\n        'action_penalty': action_penalty,\n        'total': total\n    }\n    return total, components",
+  "notes": {
+    "scaling": "moderate",
+    "expected_effect": "Promotes forward progress while discouraging falling. Keeps reward magnitude in [-10,10]."
+  }
+}

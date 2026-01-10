@@ -1,0 +1,58 @@
+{
+  "candidates": [
+    {
+      "name": "Speed+Acceleration+Contact",
+      "description": "Encourages forward speed and acceleration while rewarding foot contact and penalizing rapid velocity changes and action energy.",
+      "code": "def reward(obs, action, next_obs, info):\n    forward_reward = 4 * obs[2]\n    forward_acc_reward = 2 * (next_obs[2] - obs[2])\n    contact_reward = 1 * (obs[4] + obs[5])\n    stability_penalty = 0.5 * abs(obs[2] - next_obs[2])\n    action_penalty = 0.05 * sum(abs(a) for a in action)\n    total = forward_reward + forward_acc_reward + contact_reward - stability_penalty - action_penalty\n    total = max(-10, min(10, total))\n    return total, {\n        'forward_reward': forward_reward,\n        'forward_acc_reward': forward_acc_reward,\n        'stability_penalty': stability_penalty,\n        'action_penalty': action_penalty,\n        'contact_reward': contact_reward,\n        'total': total\n    }",
+      "notes": {
+        "scaling": "Linear scaling of velocity and acceleration; small penalty on velocity change; 1× foot contact reward.",
+        "expected_effect": "Promotes fast, accelerating locomotion while discouraging jerky motion and high control effort."
+      }
+    },
+    {
+      "name": "Speed+Contact+Energy",
+      "description": "Balances forward speed and foot contact against action effort and speed magnitude.",
+      "code": "def reward(obs, action, next_obs, info):\n    forward_reward = 4 * obs[2]\n    forward_acc_reward = 0\n    contact_reward = 1 * (obs[4] + obs[5])\n    stability_penalty = 0.2 * abs(obs[2])\n    action_penalty = 0.05 * sum(abs(a) for a in action)\n    total = forward_reward + contact_reward - stability_penalty - action_penalty\n    total = max(-10, min(10, total))\n    return total, {\n        'forward_reward': forward_reward,\n        'forward_acc_reward': forward_acc_reward,\n        'stability_penalty': stability_penalty,\n        'action_penalty': action_penalty,\n        'contact_reward': contact_reward,\n        'total': total\n    }",
+      "notes": {
+        "scaling": "Forward speed dominates; foot contact adds a small bonus; penalties moderate.",
+        "expected_effect": "Encourages steady forward motion with efficient control and regular foot placement."
+      }
+    },
+    {
+      "name": "Smooth Speed+Contact",
+      "description": "Prioritizes smooth velocity changes and foot contact while keeping action effort low.",
+      "code": "def reward(obs, action, next_obs, info):\n    forward_reward = 4 * obs[2]\n    forward_acc_reward = 2 * (next_obs[2] - obs[2])\n    contact_reward = 1 * (obs[4] + obs[5])\n    stability_penalty = 0.5 * abs(obs[2] - next_obs[2])\n    action_penalty = 0.05 * sum(abs(a) for a in action)\n    total = forward_reward + forward_acc_reward + contact_reward - stability_penalty - action_penalty\n    total = max(-10, min(10, total))\n    return total, {\n        'forward_reward': forward_reward,\n        'forward_acc_reward': forward_acc_reward,\n        'stability_penalty': stability_penalty,\n        'action_penalty': action_penalty,\n        'contact_reward': contact_reward,\n        'total': total\n    }",
+      "notes": {
+        "scaling": "Emphasizes acceleration with a smoothness penalty; foot contact reward modest.",
+        "expected_effect": "Learns to accelerate gradually, maintain foot contact, and avoid abrupt movements."
+      }
+    },
+    {
+      "name": "Speed+Energy+Contact",
+      "description": "Focuses on forward speed, penalizes high speed magnitude and control effort, rewards foot contact.",
+      "code": "def reward(obs, action, next_obs, info):\n    forward_reward = 4 * obs[2]\n    forward_acc_reward = 0\n    contact_reward = 1 * (obs[4] + obs[5])\n    stability_penalty = 0.5 * abs(obs[2])\n    action_penalty = 0.05 * sum(abs(a) for a in action)\n    total = forward_reward + contact_reward - stability_penalty - action_penalty\n    total = max(-10, min(10, total))\n    return total, {\n        'forward_reward': forward_reward,\n        'forward_acc_reward': forward_acc_reward,\n        'stability_penalty': stability_penalty,\n        'action_penalty': action_penalty,\n        'contact_reward': contact_reward,\n        'total': total\n    }",
+      "notes": {
+        "scaling": "Speed is rewarded; high speed penalized; action energy penalized; contact bonus small.",
+        "expected_effect": "Encourages efficient forward motion with controlled speed and energy use."
+      }
+    },
+    {
+      "name": "High-Speed+Acceleration+Contact",
+      "description": "Strongly rewards high speed and acceleration, with moderate penalties for velocity change and action effort.",
+      "code": "def reward(obs, action, next_obs, info):\n    forward_reward = 5 * obs[2]\n    forward_acc_reward = 3 * (next_obs[2] - obs[2])\n    contact_reward = 1 * (obs[4] + obs[5])\n    stability_penalty = 0.6 * abs(obs[2] - next_obs[2])\n    action_penalty = 0.07 * sum(abs(a) for a in action)\n    total = forward_reward + forward_acc_reward + contact_reward - stability_penalty - action_penalty\n    total = max(-10, min(10, total))\n    return total, {\n        'forward_reward': forward_reward,\n        'forward_acc_reward': forward_acc_reward,\n        'stability_penalty': stability_penalty,\n        'action_penalty': action_penalty,\n        'contact_reward': contact_reward,\n        'total': total\n    }",
+      "notes": {
+        "scaling": "Aggressive scaling of speed and acceleration; penalties moderate.",
+        "expected_effect": "Drives the agent to achieve high forward velocity while keeping motion smooth and energy efficient."
+      }
+    },
+    {
+      "name": "Speed+Contact+Energy+Smoothness",
+      "description": "Balances forward speed, foot contact, energy use, and smooth velocity changes.",
+      "code": "def reward(obs, action, next_obs, info):\n    forward_reward = 4 * obs[2]\n    forward_acc_reward = 0\n    contact_reward = 1 * (obs[4] + obs[5])\n    stability_penalty = 0.4 * abs(obs[2])\n    action_penalty = 0.05 * sum(abs(a) for a in action)\n    total = forward_reward + contact_reward - stability_penalty - action_penalty\n    total = max(-10, min(10, total))\n    return total, {\n        'forward_reward': forward_reward,\n        'forward_acc_reward': forward_acc_reward,\n        'stability_penalty': stability_penalty,\n        'action_penalty': action_penalty,\n        'contact_reward': contact_reward,\n        'total': total\n    }",
+      "notes": {
+        "scaling": "Standard speed reward; moderate penalties; foot contact small bonus.",
+        "expected_effect": "Encourages efficient, smooth locomotion with consistent foot contact and low energy consumption."
+      }
+    }
+  ]
+}

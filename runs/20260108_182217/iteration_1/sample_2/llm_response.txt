@@ -1,0 +1,9 @@
+{
+  "name": "Forward + Energy Penalty",
+  "description": "Discourages high energy consumption by penalizing squared actions.",
+  "code": "def reward(obs, action, next_obs, info):\n    forward = next_obs[0] - obs[0]\n    energy_penalty = sum(a*a for a in action) * 0.05\n    total = forward + energy_penalty\n    if total > 10:\n        total = 10\n    if total < -10:\n        total = -10\n    components = {\n        'forward': forward,\n        'energy_penalty': energy_penalty,\n        'total': total\n    }\n    return total, components",
+  "notes": {
+    "scaling": "moderate",
+    "expected_effect": "Reduces tendency to use large torques while still promoting forward motion. Reward bounded by [-10,10]."
+  }
+}

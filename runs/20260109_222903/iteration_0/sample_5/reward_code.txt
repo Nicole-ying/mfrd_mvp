@@ -1,0 +1,17 @@
+def reward(obs, action, next_obs, info):
+    forward_vel = next_obs[0]
+    body_height = next_obs[4]  # approximate index for height
+    energy = sum(a**2 for a in action)
+    height_penalty = 0.0
+    if body_height < 0.5 or body_height > 1.5:
+        height_penalty = -2.0
+    total = forward_vel - 0.1*energy + height_penalty
+    total = max(-10, min(10, total))
+    components = {
+        'forward_vel': forward_vel,
+        'body_height': body_height,
+        'energy': energy,
+        'height_penalty': height_penalty,
+        'total': total
+    }
+    return total, components

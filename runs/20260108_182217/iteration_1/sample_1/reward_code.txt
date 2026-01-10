@@ -1,0 +1,18 @@
+def reward(obs, action, next_obs, info):
+    forward = next_obs[0] - obs[0]
+    joint_vel = abs(next_obs[1]) + abs(next_obs[3])
+    joint_penalty = joint_vel * 0.1
+    action_penalty = sum(abs(a) for a in action) * 0.1
+    total = forward + joint_penalty + action_penalty
+    if total > 10:
+        total = 10
+    if total < -10:
+        total = -10
+    components = {
+        'forward': forward,
+        'joint_vel': joint_vel,
+        'joint_penalty': joint_penalty,
+        'action_penalty': action_penalty,
+        'total': total
+    }
+    return total, components

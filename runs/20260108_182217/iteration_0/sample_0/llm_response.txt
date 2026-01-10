@@ -1,0 +1,9 @@
+{
+  "name": "Simple Forward Reward",
+  "description": "Uses only forward displacement as reward.",
+  "code": "def reward(obs, action, next_obs, info):\n    forward = next_obs[0] - obs[0]\n    total = forward\n    if total > 10: total = 10\n    if total < -10: total = -10\n    components = {'forward': forward, 'total': total}\n    return total, components",
+  "notes": {
+    "scaling": "No scaling, simple forward reward.",
+    "expected_effect": "Encourages forward motion, but may be sparse."
+  }
+}

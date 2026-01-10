@@ -32,6 +32,7 @@ class CandidateCard(BaseModel):
     train_steps_long: int = 0
     metrics: CandidateMetrics = Field(default_factory=CandidateMetrics)
     component_stats: Dict[str, ComponentStats] = Field(default_factory=dict)
+    train_evals_short: List[Dict[str, Any]] = Field(default_factory=list)
     created_at: float = Field(default_factory=lambda: time.time())
 
 class ReflectionNote(BaseModel):

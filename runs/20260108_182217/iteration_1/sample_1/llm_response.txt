@@ -1,0 +1,9 @@
+{
+  "name": "Forward + Joint Velocity Penalty",
+  "description": "Adds penalty for large joint angles to reduce oscillations.",
+  "code": "def reward(obs, action, next_obs, info):\n    forward = next_obs[0] - obs[0]\n    joint_vel = abs(next_obs[1]) + abs(next_obs[3])\n    joint_penalty = joint_vel * 0.1\n    action_penalty = sum(abs(a) for a in action) * 0.1\n    total = forward + joint_penalty + action_penalty\n    if total > 10:\n        total = 10\n    if total < -10:\n        total = -10\n    components = {\n        'forward': forward,\n        'joint_vel': joint_vel,\n        'joint_penalty': joint_penalty,\n        'action_penalty': action_penalty,\n        'total': total\n    }\n    return total, components",
+  "notes": {
+    "scaling": "moderate",
+    "expected_effect": "Encourages smoother joint motions while still rewarding forward progress. Keeps reward in range [-10,10]."
+  }
+}

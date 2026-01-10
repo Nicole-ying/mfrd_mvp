@@ -1,18 +1,19 @@
 run:
   env_id: BipedalWalker-v3
   seed: 0
-  device: cuda
+  device: cpu
   n_envs: 4
-  iterations: 3
+  iterations: 5
 
 llm:
   backend: ollama
-  ollama_model: qwen2.5:14b
+  ollama_model: gpt-oss:20b
   ollama_host: http://localhost:11434
   temperature: 0.7
-  max_tokens: 1200
+  max_tokens: 4096
   save_prompts: true
   save_llm_response: true
+  use_llm_reflection: true  # Enable LLM-based reflection
 
 search:
   k_min: 6

@@ -1,0 +1,18 @@
+def reward(obs, action, next_obs, info):
+    forward_vel = next_obs[0]
+    energy = sum(a**2 for a in action)
+    out_of_bounds = 0
+    for val in next_obs:
+        if val < -10 or val > 10:
+            out_of_bounds += 1
+    penalty = -0.5*out_of_bounds
+    total = forward_vel - 0.1*energy + penalty
+    total = max(-10, min(10, total))
+    components = {
+        'forward_vel': forward_vel,
+        'energy': energy,
+        'out_of_bounds': out_of_bounds,
+        'penalty': penalty,
+        'total': total
+    }
+    return total, components

@@ -1,0 +1,76 @@
+{
+  "candidates": [
+    {
+      "name": "Basic Shaped Reward",
+      "description": "Encourages forward motion, penalizes energy use, and discourages falling based on body angle.",
+      "code": "def reward(obs, action, next_obs, info):\n    # extract key components from next observation\n    forward_vel = next_obs[0]\n    lateral_vel = next_obs[1]\n    angle = next_obs[2]\n    # compute energy expenditure\n    energy = sum(a**2 for a in action)\n    # penalty if body is too tilted (possible fall)\n    fall_penalty = 0.0\n    if abs(angle) > 0.5:\n        fall_penalty = -5.0\n    # total reward\n    total = forward_vel - 0.1*energy + fall_penalty\n    # clip to [-10, 10]\n    total = max(-10, min(10, total))\n    components = {\n        'forward_vel': forward_vel,\n        'lateral_vel': lateral_vel,\n        'angle': angle,\n        'energy': energy,\n        'fall_penalty': fall_penalty,\n        'total': total\n    }\n    return total, components",
+      "notes": {
+        "scaling": "clip to [-10,10]",
+        "expected_effect": "encourages forward speed, discourages high energy and falling"
+      }
+    },
+    {
+      "name": "Velocity + Angle Penalty",
+      "description": "Adds a strong penalty for large body angles to keep the walker upright.",
+      "code": "def reward(obs, action, next_obs, info):\n    forward_vel = next_obs[0]\n    angle = next_obs[2]\n    energy = sum(a**2 for a in action)\n    angle_penalty = -5.0*abs(angle)\n    total = forward_vel - 0.1*energy + angle_penalty\n    total = max(-10, min(10, total))\n    components = {\n        'forward_vel': forward_vel,\n        'angle': angle,\n        'energy': energy,\n        'angle_penalty': angle_penalty,\n        'total': total\n    }\n    return total, components",
+      "notes": {
+        "scaling": "clip to [-10,10]",
+        "expected_effect": "encourages upright stance while moving forward"
+      }
+    },
+    {
+      "name": "Velocity + Lateral Penalty",
+      "description": "Penalizes lateral drift to promote straight walking.",
+      "code": "def reward(obs, action, next_obs, info):\n    forward_vel = next_obs[0]\n    lateral_vel = next_obs[1]\n    energy = sum(a**2 for a in action)\n    lateral_penalty = -0.05*abs(lateral_vel)\n    total = forward_vel - 0.1*energy + lateral_penalty\n    total = max(-10, min(10, total))\n    components = {\n        'forward_vel': forward_vel,\n        'lateral_vel': lateral_vel,\n        'energy': energy,\n        'lateral_penalty': lateral_penalty,\n        'total': total\n    }\n    return total, components",
+      "notes": {
+        "scaling": "clip to [-10,10]",
+        "expected_effect": "discourages sideways motion while moving forward"
+      }
+    },
+    {
+      "name": "Tanh-Scaled Velocity",
+      "description": "Uses a tanh-like scaling on forward velocity to limit large rewards and keep the signal bounded.",
+      "code": "def reward(obs, action, next_obs, info):\n    forward_vel = next_obs[0]\n    energy = sum(a**2 for a in action)\n    # approximate tanh: x/(1+|x|)\n    tanh_approx = forward_vel/(1+abs(forward_vel))\n    scaled_vel = 5.0*tanh_approx\n    total = scaled_vel - 0.1*energy\n    total = max(-10, min(10, total))\n    components = {\n        'forward_vel': forward_vel,\n        'tanh_approx': tanh_approx,\n        'scaled_vel': scaled_vel,\n        'energy': energy,\n        'total': total\n    }\n    return total, components",
+      "notes": {
+        "scaling": "clip to [-10,10]",
+        "expected_effect": "limits reward growth for very fast motion"
+      }
+    },
+    {
+      "name": "Energy-Heavy Penalty",
+      "description": "Increases the penalty on energy to encourage more efficient walking.",
+      "code": "def reward(obs, action, next_obs, info):\n    forward_vel = next_obs[0]\n    energy = sum(a**2 for a in action)\n    total = forward_vel - 0.2*energy\n    total = max(-10, min(10, total))\n    components = {\n        'forward_vel': forward_vel,\n        'energy': energy,\n        'total': total\n    }\n    return total, components",
+      "notes": {
+        "scaling": "clip to [-10,10]",
+        "expected_effect": "promotes energy-efficient locomotion"
+      }
+    },
+    {
+      "name": "Height Stability Reward",
+      "description": "Adds a penalty if the body height deviates significantly from a target range.",
+      "code": "def reward(obs, action, next_obs, info):\n    forward_vel = next_obs[0]\n    body_height = next_obs[4]  # approximate index for height\n    energy = sum(a**2 for a in action)\n    height_penalty = 0.0\n    if body_height < 0.5 or body_height > 1.5:\n        height_penalty = -2.0\n    total = forward_vel - 0.1*energy + height_penalty\n    total = max(-10, min(10, total))\n    components = {\n        'forward_vel': forward_vel,\n        'body_height': body_height,\n        'energy': energy,\n        'height_penalty': height_penalty,\n        'total': total\n    }\n    return total, components",
+      "notes": {
+        "scaling": "clip to [-10,10]",
+        "expected_effect": "encourages staying within a safe height band"
+      }
+    },
+    {
+      "name": "Bounded Observation Penalty",
+      "description": "Penalizes if any observation component goes outside a reasonable range.",
+      "code": "def reward(obs, action, next_obs, info):\n    forward_vel = next_obs[0]\n    energy = sum(a**2 for a in action)\n    out_of_bounds = 0\n    for val in next_obs:\n        if val < -10 or val > 10:\n            out_of_bounds += 1\n    penalty = -0.5*out_of_bounds\n    total = forward_vel - 0.1*energy + penalty\n    total = max(-10, min(10, total))\n    components = {\n        'forward_vel': forward_vel,\n        'energy': energy,\n        'out_of_bounds': out_of_bounds,\n        'penalty': penalty,\n        'total': total\n    }\n    return total, components",
+      "notes": {
+        "scaling": "clip to [-10,10]",
+        "expected_effect": "discourages extreme observation values"
+      }
+    },
+    {
+      "name": "Minimal Angle & Energy",
+      "description": "Strongly penalizes both large angles and high energy to produce a very efficient, upright walker.",
+      "code": "def reward(obs, action, next_obs, info):\n    forward_vel = next_obs[0]\n    angle = next_obs[2]\n    energy = sum(a**2 for a in action)\n    angle_penalty = -2.0*abs(angle)\n    energy_penalty = -0.05*energy\n    total = forward_vel + angle_penalty + energy_penalty\n    total = max(-10, min(10, total))\n    components = {\n        'forward_vel': forward_vel,\n        'angle': angle,\n        'energy': energy,\n        'angle_penalty': angle_penalty,\n        'energy_penalty': energy_penalty,\n        'total': total\n    }\n    return total, components",
+      "notes": {
+        "scaling": "clip to [-10,10]",
+        "expected_effect": "encourages upright, low-energy walking"
+      }
+    }
+  ]
+}

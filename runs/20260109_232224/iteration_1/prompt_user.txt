@@ -1,0 +1,1001 @@
+{
+  "env_id": "BipedalWalker-v3",
+  "environment_documentation": {
+    "description": "A 4-joint bipedal walker robot. Goal: walk forward as far as possible without falling.",
+    "observation_space": {
+      "size": 24,
+      "components": [
+        "obs[0]: hull angle (躯干角度, 保持接近0表示直立)",
+        "obs[1]: hull angular velocity (躯干角速度)",
+        "obs[2]: horizontal velocity (水平速度, 向前为正)",
+        "obs[3]: vertical velocity (垂直速度)",
+        "obs[4]: hip_1 joint angle (右髋关节角度)",
+        "obs[5]: hip_1 joint speed (右髋关节速度)",
+        "obs[6]: knee_1 joint angle (右膝关节角度)",
+        "obs[7]: knee_1 joint speed (右膝关节速度)",
+        "obs[8]: leg_1 ground contact (右腿接地, 1.0=接地, 0.0=离地)",
+        "obs[9]: hip_2 joint angle (左髋关节角度)",
+        "obs[10]: hip_2 joint speed (左髋关节速度)",
+        "obs[11]: knee_2 joint angle (左膝关节角度)",
+        "obs[12]: knee_2 joint speed (左膝关节速度)",
+        "obs[13]: leg_2 ground contact (左腿接地, 1.0=接地, 0.0=离地)",
+        "obs[14-23]: 10 lidar rangefinder readings (10个激光雷达测距, 1.0=无障碍, <1.0=有障碍)"
+      ]
+    },
+    "action_space": {
+      "size": 4,
+      "components": [
+        "action[0]: hip_1 torque (右髋扭矩, 范围[-1, 1])",
+        "action[1]: knee_1 torque (右膝扭矩, 范围[-1, 1])",
+        "action[2]: hip_2 torque (左髋扭矩, 范围[-1, 1])",
+        "action[3]: knee_2 torque (左膝扭矩, 范围[-1, 1])"
+      ]
+    },
+    "original_reward": {
+      "description": "Original environment reward function (for reference)",
+      "formula": [
+        "forward_reward = 130 * (new_x_position - old_x_position) / SCALE",
+        "stability_penalty = 5.0 * abs(hull_angle)",
+        "action_penalty = sum(0.00035 * MOTORS_TORQUE * abs(action[i]) for i in range(4))",
+        "total = forward_reward - stability_penalty - action_penalty",
+        "if fall or out_of_bounds: total = -100"
+      ],
+      "key_insights": [
+        "Main reward: moving forward (向前移动是主要奖励)",
+        "Penalty: tilting body (躯干倾斜会被惩罚)",
+        "Penalty: using motors (使用电机会有小惩罚)",
+        "Large penalty: falling down (摔倒有大惩罚-100)",
+        "Target score: 300+ points to solve (目标分数300+)"
+      ]
+    },
+    "reward_design_tips": [
+      "CRITICAL: Penalties must be SUBTRACTED, not added! (惩罚项必须减去，不能加！)",
+      "Use obs[2] (horizontal velocity) to encourage forward movement",
+      "Use obs[0] (hull angle) to encourage staying upright",
+      "Use obs[8] and obs[13] (ground contact) to encourage stable walking",
+      "Consider rewarding alternating leg contact for natural gait",
+      "Avoid constant components (std≈0) - they don't help learning",
+      "Keep reward magnitude reasonable: roughly [-10, 10] per step",
+      "Use max() and min() for clipping instead of if-else when possible"
+    ]
+  },
+  "task_context": {
+    "fitness_definition": "Train on shaped reward; evaluate on ground-truth env reward.",
+    "env_id": "BipedalWalker-v3",
+    "train_algo": "PPO (SB3)"
+  },
+  "short_term_memory": {
+    "env_id": "BipedalWalker-v3",
+    "seed": 0,
+    "iteration": 1,
+    "task_context": {
+      "fitness_definition": "Train on shaped reward; evaluate on ground-truth env reward.",
+      "env_id": "BipedalWalker-v3",
+      "train_algo": "PPO (SB3)"
+    },
+    "top_candidates": [
+      {
+        "cand_id": "it0_s2_7a6638aa",
+        "iteration": 0,
+        "sample_idx": 2,
+        "name": "Add Forward Acceleration Reward",
+        "description": "Encourages not just speed but also increasing speed.",
+        "code": "def reward(obs, action, next_obs, info):\n    forward_reward = 4 * obs[2]\n    accel = next_obs[2] - obs[2]\n    forward_acc_reward = 2 * accel\n    stability_penalty = 3 * abs(obs[0])\n    action_penalty = 0.02 * (abs(action[0]) + abs(action[1]) + abs(action[2]) + abs(action[3]))\n    right_contact = obs[8]\n    left_contact = obs[13]\n    contact_reward = 1.0 if right_contact != left_contact else 0.0\n    total = forward_reward + forward_acc_reward - stability_penalty - action_penalty + contact_reward\n    if total > 10: total = 10\n    if total < -10: total = -10\n    components = {\n        \"forward_reward\": forward_reward,\n        \"forward_acc_reward\": forward_acc_reward,\n        \"stability_penalty\": stability_penalty,\n        \"action_penalty\": action_penalty,\n        \"contact_reward\": contact_reward,\n        \"total\": total\n    }\n    return total, components",
+        "code_sha256": "7a6638aadffee9fa1ca6a308c12c1666094e6223e34c88253290341029e1d852",
+        "ppo_params": {
+          "policy": "MlpPolicy",
+          "n_steps": 2048,
+          "batch_size": 64,
+          "n_epochs": 10,
+          "gamma": 0.99,
+          "learning_rate": 0.0003,
+          "ent_coef": 0.0,
+          "vf_coef": 0.5,
+          "clip_range": 0.2
+        },
+        "seed": 0,
+        "failure_tag": null,
+        "failure_detail": null,
+        "train_steps_short": 50000,
+        "train_steps_long": 200000,
+        "metrics": {
+          "shaped_train_mean_ep_return": 46027.07729965,
+          "gt_eval_mean_return": -42.007591247558594,
+          "gt_eval_std_return": 2.6191532611846924,
+          "final_gt_eval_mean_return": 41.54780578613281,
+          "final_gt_eval_std_return": 2.0440707206726074
+        },
+        "component_stats": {
+          "forward_reward": {
+            "mean": 0.2518562078475952,
+            "std": 0.1942877620458603,
+            "min": -0.056093405932188034,
+            "max": 0.8054813742637634
+          },
+          "forward_acc_reward": {
+            "mean": 0.0003193404118064791,
+            "std": 0.045247770845890045,
+            "min": -0.14380665123462677,
+            "max": 0.1291496306657791
+          },
+          "stability_penalty": {
+            "mean": 0.47026821970939636,
+            "std": 0.5759559869766235,
+            "min": 0.0006850201752968132,
+            "max": 2.1411285400390625
+          },
+          "action_penalty": {
+            "mean": 0.049984175711870193,
+            "std": 0.013384374789893627,
+            "min": 0.02022533118724823,
+            "max": 0.07999999821186066
+          },
+          "contact_reward": {
+            "mean": 0.4841269850730896,
+            "std": 0.49974796175956726,
+            "min": 0.0,
+            "max": 1.0
+          },
+          "total": {
+            "mean": 0.2160501778125763,
+            "std": 0.7189190983772278,
+            "min": -1.7750060558319092,
+            "max": 1.4447273015975952
+          }
+        },
+        "train_evals_short": [
+          {
+            "fitness_score": [
+              -112.47081120382002,
+              -112.29354190828651,
+              -101.15015375994084,
+              -111.7924554015783,
+              -112.24223751479636
+            ],
+            "reward": [
+              3.110651627825851,
+              -3.2509262788063005,
+              -22.969634442143153,
+              -7.829209865471355,
+              -3.368493028159719
+            ],
+            "episode_length": [
+              175,
+              151,
+              140,
+              139,
+              152
+            ],
+            "component_sums": [
+              {
+                "forward_reward": -36.04307847970631,
+                "forward_acc_reward": 0.035807464038953185,
+                "stability_penalty": 114.12334662192006,
+                "action_penalty": 1.7587307345867151,
+                "contact_reward": 155.0,
+                "total": 3.110651627825851
+              },
+              {
+                "forward_reward": -36.49297630449291,
+                "forward_acc_reward": -0.004779216600582004,
+                "stability_penalty": 97.25029539805837,
+                "action_penalty": 1.502875359654427,
+                "contact_reward": 132.0,
+                "total": -3.2509262788063005
+              },
+              {
+                "forward_reward": 45.92828186182305,
+                "forward_acc_reward": 0.7194287206511945,
+                "stability_penalty": 194.44102821615525,
+                "action_penalty": 1.176316808462143,
+                "contact_reward": 126.0,
+                "total": -22.969634442143153
+              },
+              {
+                "forward_reward": -35.60198246478103,
+                "forward_acc_reward": 0.009633188601583242,
+                "stability_penalty": 88.86111167958006,
+                "action_penalty": 1.3757489097118383,
+                "contact_reward": 118.0,
+                "total": -7.829209865471355
+              },
+              {
+                "forward_reward": -36.327744621259626,
+                "forward_acc_reward": 0.06238929554820061,
+                "stability_penalty": 97.58963111112826,
+                "action_penalty": 1.5135065913200376,
+                "contact_reward": 132.0,
+                "total": -3.368493028159719
+              }
+            ],
+            "fitness_score_mean": -109.98983001708984,
+            "fitness_score_std": 4.425495147705078,
+            "reward_mean": -6.861522674560547,
+            "reward_std": 8.775985717773438,
+            "episode_length_mean": 151.4,
+            "phase": "short",
+            "eval_idx": 0,
+            "timesteps": 10000
+          },
+          {
+            "fitness_score": [
+              -101.88682061612606,
+              -101.93537807789694,
+              -102.25814294872123,
+              -101.94955880267545,
+              -101.91683188645045
+            ],
+            "reward": [
+              -171.824127201247,
+              -174.64219161557503,
+              -229.91797054069033,
+              -177.5363205307164,
+              -174.61176960931385
+            ],
+            "episode_length": [
+              104,
+              105,
+              127,
+              106,
+              105
+            ],
+            "component_sums": [
+              {
+                "forward_reward": 42.73166843573563,
+                "forward_acc_reward": 0.5298006273806095,
+                "stability_penalty": 284.65824242925737,
+                "action_penalty": 1.4273538351058963,
+                "contact_reward": 71.0,
+                "total": -171.824127201247
+              },
+              {
+                "forward_reward": 42.57720273279119,
+                "forward_acc_reward": 0.5377404687460512,
+                "stability_penalty": 288.3156711165793,
+                "action_penalty": 1.4414637005329123,
+                "contact_reward": 72.0,
+                "total": -174.64219161557503
+              },
+              {
+                "forward_reward": 44.710452488849114,
+                "forward_acc_reward": 0.3717223084240686,
+                "stability_penalty": 369.23814365663566,
+                "action_penalty": 1.7620016813278203,
+                "contact_reward": 96.0,
+                "total": -229.91797054069033
+              },
+              {
+                "forward_reward": 42.69631449715234,
+                "forward_acc_reward": 0.5349917486310005,
+                "stability_penalty": 292.3116481981706,
+                "action_penalty": 1.4559785783290868,
+                "contact_reward": 73.0,
+                "total": -177.5363205307164
+              },
+              {
+                "forward_reward": 42.69031024276046,
+                "forward_acc_reward": 0.5314983834978193,
+                "stability_penalty": 288.39215450710617,
+                "action_penalty": 1.4414237284660343,
+                "contact_reward": 72.0,
+                "total": -174.61176960931385
+              }
+            ],
+            "fitness_score_mean": -101.98934936523438,
+            "fitness_score_std": 0.13602647185325623,
+            "reward_mean": -185.7064666748047,
+            "reward_std": 22.179441452026367,
+            "episode_length_mean": 109.4,
+            "phase": "short",
+            "eval_idx": 1,
+            "timesteps": 20000
+          },
+          {
+            "fitness_score": [
+              -53.995993621471136,
+              -54.402770413158116,
+              -48.88517445785082,
+              -54.80997788033749,
+              -54.994618147544706
+            ],
+            "reward": [
+              1165.9895602141569,
+              1081.3309372410495,
+              1371.0546285728788,
+              983.2194407556627,
+              1029.0224231819366
+            ],
+            "episode_length": [
+              1600,
+              1600,
+              1600,
+              1600,
+              1600
+            ],
+            "component_sums": [
+              {
+                "forward_reward": -47.1622281377637,
+                "forward_acc_reward": -0.002250281506273672,
+                "stability_penalty": 329.4925135108642,
+                "action_penalty": 32.353447855710485,
+                "contact_reward": 1575.0,
+                "total": 1165.9895602141569
+              },
+              {
+                "forward_reward": -47.52197768473993,
+                "forward_acc_reward": -0.00023856283689781266,
+                "stability_penalty": 411.609308907995,
+                "action_penalty": 32.5375376033783,
+                "contact_reward": 1573.0,
+                "total": 1081.3309372410495
+              },
+              {
+                "forward_reward": -23.42317551666709,
+                "forward_acc_reward": -0.001248056835920247,
+                "stability_penalty": 103.65557365387212,
+                "action_penalty": 31.865374199748455,
+                "contact_reward": 1530.0,
+                "total": 1371.0546285728788
+              },
+              {
+                "forward_reward": -45.485971496076665,
+                "forward_acc_reward": 0.001536471343871082,
+                "stability_penalty": 514.3082130721305,
+                "action_penalty": 32.98791114747555,
+                "contact_reward": 1576.0,
+                "total": 983.2194407556627
+              },
+              {
+                "forward_reward": -47.442645636034925,
+                "forward_acc_reward": -0.00037021957877530695,
+                "stability_penalty": 463.6056067789905,
+                "action_penalty": 32.928954183459055,
+                "contact_reward": 1573.0,
+                "total": 1029.0224231819366
+              }
+            ],
+            "fitness_score_mean": -53.41770553588867,
+            "fitness_score_std": 2.2923214435577393,
+            "reward_mean": 1126.123291015625,
+            "reward_std": 136.7019805908203,
+            "episode_length_mean": 1600.0,
+            "phase": "short",
+            "eval_idx": 2,
+            "timesteps": 30000
+          },
+          {
+            "fitness_score": [
+              -39.87903385215755,
+              -40.35423614674076,
+              -40.95721013416764,
+              -40.50778799123936,
+              -39.76078462750217
+            ],
+            "reward": [
+              953.671551008055,
+              997.8152286960599,
+              -529.2391473442103,
+              -538.0841518442145,
+              957.3747670535901
+            ],
+            "episode_length": [
+              1600,
+              1600,
+              1600,
+              1600,
+              1600
+            ],
+            "component_sums": [
+              {
+                "forward_reward": -0.6448920023989846,
+                "forward_acc_reward": -0.0022502783843909653,
+                "stability_penalty": 570.7597078869003,
+                "action_penalty": 27.921598824263572,
+                "contact_reward": 1553.0,
+                "total": 953.671551008055
+              },
+              {
+                "forward_reward": -1.3017165562075212,
+                "forward_acc_reward": -0.00023852912974852564,
+                "stability_penalty": 519.6660224650986,
+                "action_penalty": 28.216793753504497,
+                "contact_reward": 1547.0,
+                "total": 997.8152286960599
+              },
+              {
+                "forward_reward": -0.6683844192187376,
+                "forward_acc_reward": -0.001248087875381533,
+                "stability_penalty": 530.8349898867309,
+                "action_penalty": 28.73452495038446,
+                "contact_reward": 31.0,
+                "total": -529.2391473442103
+              },
+              {
+                "forward_reward": -1.0697872370595087,
+                "forward_acc_reward": 0.0015360445354695024,
+                "stability_penalty": 534.658102954505,
+                "action_penalty": 28.357797697186395,
+                "contact_reward": 26.0,
+                "total": -538.0841518442145
+              },
+              {
+                "forward_reward": -0.04636438071604203,
+                "forward_acc_reward": -0.0003701877535201691,
+                "stability_penalty": 571.6616818697657,
+                "action_penalty": 27.916816508173973,
+                "contact_reward": 1557.0,
+                "total": 957.3747670535901
+              }
+            ],
+            "fitness_score_mean": -40.291812896728516,
+            "fitness_score_std": 0.4348968267440796,
+            "reward_mean": 368.30767822265625,
+            "reward_std": 736.6229858398438,
+            "episode_length_mean": 1600.0,
+            "phase": "short",
+            "eval_idx": 3,
+            "timesteps": 40000
+          },
+          {
+            "fitness_score": [
+              -41.454197509909946,
+              -40.831875567180546,
+              -40.25087776523507,
+              -47.174666051881196,
+              -40.32635849584536
+            ],
+            "reward": [
+              -528.8180601592541,
+              -488.6789452523589,
+              -546.7310638494134,
+              957.4945336215629,
+              -551.2806223974277
+            ],
+            "episode_length": [
+              1600,
+              1600,
+              1600,
+              1600,
+              1600
+            ],
+            "component_sums": [
+              {
+                "forward_reward": -17.599954652246964,
+                "forward_acc_reward": -0.0022502779831389957,
+                "stability_penalty": 523.3120482660597,
+                "action_penalty": 26.903806962967113,
+                "contact_reward": 39.0,
+                "total": -528.8180601592541
+              },
+              {
+                "forward_reward": -15.234153634585414,
+                "forward_acc_reward": -0.00023855207516947086,
+                "stability_penalty": 490.6542599395907,
+                "action_penalty": 26.790293126105595,
+                "contact_reward": 44.0,
+                "total": -488.6789452523589
+              },
+              {
+                "forward_reward": -17.30402818763116,
+                "forward_acc_reward": -0.0012480509634603225,
+                "stability_penalty": 527.3337487433455,
+                "action_penalty": 26.09203886747359,
+                "contact_reward": 24.0,
+                "total": -546.7310638494134
+              },
+              {
+                "forward_reward": -21.035505623084553,
+                "forward_acc_reward": 0.0015360469383507956,
+                "stability_penalty": 545.9501182875247,
+                "action_penalty": 30.521378514766646,
+                "contact_reward": 1555.0,
+                "total": 957.4945336215629
+              },
+              {
+                "forward_reward": -14.892651093265986,
+                "forward_acc_reward": -0.00037018591142747026,
+                "stability_penalty": 550.9614611031138,
+                "action_penalty": 26.426140015126098,
+                "contact_reward": 41.0,
+                "total": -551.2806223974277
+              }
+            ],
+            "fitness_score_mean": -42.007591247558594,
+            "fitness_score_std": 2.6191532611846924,
+            "reward_mean": -231.6028289794922,
+            "reward_std": 594.9583740234375,
+            "episode_length_mean": 1600.0,
+            "phase": "short",
+            "eval_idx": 4,
+            "timesteps": 50000
+          }
+        ],
+        "created_at": 1767972583.291913
+      },
+      {
+        "cand_id": "it0_s5_df73be2c",
+        "iteration": 0,
+        "sample_idx": 5,
+        "name": "Both Legs Contact Reward",
+        "description": "Rewards when both legs are on the ground simultaneously.",
+        "code": "def reward(obs, action, next_obs, info):\n    forward_reward = 4 * obs[2]\n    stability_penalty = 3 * abs(obs[0])\n    action_penalty = 0.02 * (abs(action[0]) + abs(action[1]) + abs(action[2]) + abs(action[3]))\n    right_contact = obs[8]\n    left_contact = obs[13]\n    contact_reward = 0.5 if right_contact and left_contact else 0.0\n    total = forward_reward - stability_penalty - action_penalty + contact_reward\n    if total > 10: total = 10\n    if total < -10: total = -10\n    components = {\n        \"forward_reward\": forward_reward,\n        \"stability_penalty\": stability_penalty,\n        \"action_penalty\": action_penalty,\n        \"contact_reward\": contact_reward,\n        \"total\": total\n    }\n    return total, components",
+        "code_sha256": "df73be2c6b474f951a2269750c9826260cdf25c0416e808c18c12397976b1371",
+        "ppo_params": {
+          "policy": "MlpPolicy",
+          "n_steps": 2048,
+          "batch_size": 64,
+          "n_epochs": 10,
+          "gamma": 0.99,
+          "learning_rate": 0.0003,
+          "ent_coef": 0.0,
+          "vf_coef": 0.5,
+          "clip_range": 0.2
+        },
+        "seed": 0,
+        "failure_tag": null,
+        "failure_detail": null,
+        "train_steps_short": 50000,
+        "train_steps_long": 200000,
+        "metrics": {
+          "shaped_train_mean_ep_return": -1.150952699999999,
+          "gt_eval_mean_return": -46.232147216796875,
+          "gt_eval_std_return": 0.7151287794113159,
+          "final_gt_eval_mean_return": -54.473777770996094,
+          "final_gt_eval_std_return": 7.85568904876709
+        },
+        "component_stats": {
+          "forward_reward": {
+            "mean": 0.17243333160877228,
+            "std": 0.23815803229808807,
+            "min": -0.2873533368110657,
+            "max": 1.4894801378250122
+          },
+          "stability_penalty": {
+            "mean": 0.2121005803346634,
+            "std": 0.13982941210269928,
+            "min": 0.00028241259860806167,
+            "max": 0.6306045651435852
+          },
+          "action_penalty": {
+            "mean": 0.05100943520665169,
+            "std": 0.01370590552687645,
+            "min": 0.00898272916674614,
+            "max": 0.07999999821186066
+          },
+          "contact_reward": {
+            "mean": 0.20638297498226166,
+            "std": 0.2461657077074051,
+            "min": 0.0,
+            "max": 0.5
+          },
+          "total": {
+            "mean": 0.11570629477500916,
+            "std": 0.31091299653053284,
+            "min": -0.5831626653671265,
+            "max": 1.4885822534561157
+          }
+        },
+        "train_evals_short": [
+          {
+            "fitness_score": [
+              -100.55242383751336,
+              -100.55988283412904,
+              -101.52755739236684,
+              -101.40451031469864,
+              -100.55379267866226
+            ],
+            "reward": [
+              -84.09070790467085,
+              -84.12074351723771,
+              -291.76313891652524,
+              -245.24459072899649,
+              -83.60969591838541
+            ],
+            "episode_length": [
+              73,
+              75,
+              113,
+              93,
+              75
+            ],
+            "component_sums": [
+              {
+                "forward_reward": 44.13373984908685,
+                "stability_penalty": 138.60673787567066,
+                "action_penalty": 0.6177098780870436,
+                "contact_reward": 11.0,
+                "total": -84.09070790467085
+              },
+              {
+                "forward_reward": 44.86205199651886,
+                "stability_penalty": 141.34738967288285,
+                "action_penalty": 0.6354058408737184,
+                "contact_reward": 13.0,
+                "total": -84.12074351723771
+              },
+              {
+                "forward_reward": 50.665397659169685,
+                "stability_penalty": 350.0956225511036,
+                "action_penalty": 0.8329140245914458,
+                "contact_reward": 8.5,
+                "total": -291.76313891652524
+              },
+              {
+                "forward_reward": 50.03718919516541,
+                "stability_penalty": 295.60218172860914,
+                "action_penalty": 0.679598195552826,
+                "contact_reward": 1.0,
+                "total": -245.24459072899649
+              },
+              {
+                "forward_reward": 44.97022509906674,
+                "stability_penalty": 141.44552891270723,
+                "action_penalty": 0.6343921047449111,
+                "contact_reward": 13.5,
+                "total": -83.60969591838541
+              }
+            ],
+            "fitness_score_mean": -100.91963195800781,
+            "fitness_score_std": 0.4478347897529602,
+            "reward_mean": -157.76577758789062,
+            "reward_std": 91.6063003540039,
+            "episode_length_mean": 85.8,
+            "phase": "short",
+            "eval_idx": 0,
+            "timesteps": 10000
+          },
+          {
+            "fitness_score": [
+              -104.51632402160577,
+              -104.79176641163602,
+              -104.79900680537645,
+              -104.85801830344026,
+              -104.78755286561511
+            ],
+            "reward": [
+              -385.85975250954743,
+              -371.5897044235049,
+              -514.5653936710163,
+              -370.4377840195595,
+              -371.6679572334416
+            ],
+            "episode_length": [
+              117,
+              112,
+              156,
+              112,
+              112
+            ],
+            "component_sums": [
+              {
+                "forward_reward": 47.018795068375766,
+                "stability_penalty": 432.0846874786075,
+                "action_penalty": 1.793860099315643,
+                "contact_reward": 1.0,
+                "total": -385.85975250954743
+              },
+              {
+                "forward_reward": 45.01829945307691,
+                "stability_penalty": 415.89896517433226,
+                "action_penalty": 1.709038702249527,
+                "contact_reward": 1.0,
+                "total": -371.5897044235049
+              },
+              {
+                "forward_reward": 50.595570307341404,
+                "stability_penalty": 563.7483506770805,
+                "action_penalty": 2.412613301277161,
+                "contact_reward": 1.0,
+                "total": -514.5653936710163
+              },
+              {
+                "forward_reward": 44.052771128946915,
+                "stability_penalty": 413.78320971527137,
+                "action_penalty": 1.707345433235168,
+                "contact_reward": 1.0,
+                "total": -370.4377840195595
+              },
+              {
+                "forward_reward": 45.066211343641044,
+                "stability_penalty": 416.0252409623936,
+                "action_penalty": 1.708927614688874,
+                "contact_reward": 1.0,
+                "total": -371.6679572334416
+              }
+            ],
+            "fitness_score_mean": -104.75052642822266,
+            "fitness_score_std": 0.11985410749912262,
+            "reward_mean": -402.8241271972656,
+            "reward_std": 56.1588249206543,
+            "episode_length_mean": 121.8,
+            "phase": "short",
+            "eval_idx": 1,
+            "timesteps": 20000
+          },
+          {
+            "fitness_score": [
+              -106.07689439784735,
+              -57.56103591069363,
+              -58.51037456601567,
+              -105.18619164305554,
+              -105.48417954511568
+            ],
+            "reward": [
+              -655.4128250581028,
+              -904.6705515490078,
+              -126.9443252189414,
+              -473.37190561230307,
+              -507.5603509948289
+            ],
+            "episode_length": [
+              206,
+              1600,
+              1600,
+              150,
+              160
+            ],
+            "component_sums": [
+              {
+                "forward_reward": 49.82204613182694,
+                "stability_penalty": 706.9920427361503,
+                "action_penalty": 3.7428284537792207,
+                "contact_reward": 5.5,
+                "total": -655.4128250581028
+              },
+              {
+                "forward_reward": -55.373145137400996,
+                "stability_penalty": 821.3264629261103,
+                "action_penalty": 33.47094348549797,
+                "contact_reward": 5.5,
+                "total": -904.6705515490078
+              },
+              {
+                "forward_reward": -50.9924175767562,
+                "stability_penalty": 774.7142573073506,
+                "action_penalty": 34.73765033483486,
+                "contact_reward": 733.5,
+                "total": -126.9443252189414
+              },
+              {
+                "forward_reward": 47.779488840838894,
+                "stability_penalty": 523.8624277473427,
+                "action_penalty": 2.7889667057991026,
+                "contact_reward": 5.5,
+                "total": -473.37190561230307
+              },
+              {
+                "forward_reward": 47.58174615475582,
+                "stability_penalty": 557.660125693772,
+                "action_penalty": 2.9819714558124564,
+                "contact_reward": 5.5,
+                "total": -507.5603509948289
+              }
+            ],
+            "fitness_score_mean": -86.56373596191406,
+            "fitness_score_std": 23.29673957824707,
+            "reward_mean": -533.5919799804688,
+            "reward_std": 253.8527374267578,
+            "episode_length_mean": 743.2,
+            "phase": "short",
+            "eval_idx": 2,
+            "timesteps": 30000
+          },
+          {
+            "fitness_score": [
+              -55.20159709633878,
+              -55.17896491226312,
+              -55.26173599033759,
+              -55.168661145377776,
+              -55.22455461032442
+            ],
+            "reward": [
+              176.985991823834,
+              176.36208526015636,
+              205.24783380646474,
+              177.57633621164857,
+              176.88053405456094
+            ],
+            "episode_length": [
+              1600,
+              1600,
+              1600,
+              1600,
+              1600
+            ],
+            "component_sums": [
+              {
+                "forward_reward": -6.95201097349202,
+                "stability_penalty": 558.4405481624999,
+                "action_penalty": 38.121449040174724,
+                "contact_reward": 780.5,
+                "total": 176.985991823834
+              },
+              {
+                "forward_reward": -7.052042303565631,
+                "stability_penalty": 558.9928130311891,
+                "action_penalty": 38.093059405087466,
+                "contact_reward": 780.5,
+                "total": 176.36208526015636
+              },
+              {
+                "forward_reward": -6.654488172436272,
+                "stability_penalty": 532.3726656376384,
+                "action_penalty": 38.22501238346089,
+                "contact_reward": 782.5,
+                "total": 205.24783380646474
+              },
+              {
+                "forward_reward": -7.152400690621985,
+                "stability_penalty": 557.696328075137,
+                "action_penalty": 38.074935022592506,
+                "contact_reward": 780.5,
+                "total": 177.57633621164857
+              },
+              {
+                "forward_reward": -7.054690721168951,
+                "stability_penalty": 558.4391195624485,
+                "action_penalty": 38.1256556618204,
+                "contact_reward": 780.5,
+                "total": 176.88053405456094
+              }
+            ],
+            "fitness_score_mean": -55.20710372924805,
+            "fitness_score_std": 0.03343410789966583,
+            "reward_mean": 182.61056518554688,
+            "reward_std": 11.32520866394043,
+            "episode_length_mean": 1600.0,
+            "phase": "short",
+            "eval_idx": 3,
+            "timesteps": 40000
+          },
+          {
+            "fitness_score": [
+              -46.51510352386129,
+              -46.46681115953141,
+              -46.879027954506114,
+              -44.83582427856461,
+              -46.463962849797305
+            ],
+            "reward": [
+              212.96249747327315,
+              205.73754271326862,
+              -372.97556657881296,
+              -463.58767428365076,
+              205.98938221981294
+            ],
+            "episode_length": [
+              1600,
+              1600,
+              1600,
+              1600,
+              1600
+            ],
+            "component_sums": [
+              {
+                "forward_reward": 8.332988859046269,
+                "stability_penalty": 543.9844836834236,
+                "action_penalty": 33.88600770234988,
+                "contact_reward": 782.5,
+                "total": 212.96249747327315
+              },
+              {
+                "forward_reward": 8.229808185317546,
+                "stability_penalty": 551.157836601371,
+                "action_penalty": 33.8344288706779,
+                "contact_reward": 782.5,
+                "total": 205.73754271326862
+              },
+              {
+                "forward_reward": 10.55561125772767,
+                "stability_penalty": 353.46368824589445,
+                "action_penalty": 34.56748959064503,
+                "contact_reward": 4.5,
+                "total": -372.97556657881296
+              },
+              {
+                "forward_reward": 9.153558912607256,
+                "stability_penalty": 444.8951482772827,
+                "action_penalty": 32.846084918975166,
+                "contact_reward": 5.0,
+                "total": -463.58767428365076
+              },
+              {
+                "forward_reward": 8.236739826730908,
+                "stability_penalty": 550.9139992034761,
+                "action_penalty": 33.833358403444024,
+                "contact_reward": 782.5,
+                "total": 205.98938221981294
+              }
+            ],
+            "fitness_score_mean": -46.232147216796875,
+            "fitness_score_std": 0.7151287794113159,
+            "reward_mean": -42.37476348876953,
+            "reward_std": 308.272216796875,
+            "episode_length_mean": 1600.0,
+            "phase": "short",
+            "eval_idx": 4,
+            "timesteps": 50000
+          }
+        ],
+        "created_at": 1767973068.8748057
+      }
+    ],
+    "kept_failures": [],
+    "reflection": {
+      "iteration": 0,
+      "bullets": [
+        "GT eval mean return (fitness): -42.01."
+      ],
+      "created_at": 1767974410.6332746
+    },
+    "decision": {
+      "iteration": 0,
+      "k": 8,
+      "rationale": [
+        "Iter0: moderate K for robustness."
+      ],
+      "short_steps": 50000,
+      "long_steps": 200000,
+      "long_topk": 2,
+      "created_at": 1767972144.429615
+    }
+  },
+  "retrieved_long_term_memory": {
+    "query": "BipedalWalker-v3. GT eval mean return (fitness): -42.01.",
+    "reward_patterns": [
+      {
+        "entry_type": "reward_pattern",
+        "title": "BipedalWalker-v3: pattern from it0_s2_7a6638aa",
+        "content": {
+          "description": "Encourages not just speed but also increasing speed.",
+          "components": [
+            "forward_reward",
+            "forward_acc_reward",
+            "stability_penalty",
+            "action_penalty",
+            "contact_reward",
+            "total"
+          ],
+          "stability_hint": "keep per-step magnitude small; prefer smooth dense terms; clip totals"
+        },
+        "tags": [
+          "BipedalWalker-v3",
+          "ppo",
+          "locomotion"
+        ],
+        "created_at": 1767974410.6394143,
+        "evidence": {
+          "fitness": 41.54780578613281,
+          "iteration": 0,
+          "cand_id": "it0_s2_7a6638aa"
+        }
+      }
+    ],
+    "failure_modes": [],
+    "scheduling_policies": []
+  },
+  "instructions": {
+    "K": 6,
+    "requirements": [
+      "Return EXACT JSON with key 'candidates' as a list of length K.",
+      "Each 'code' must define reward(obs, action, next_obs, info)->(total_reward, components_dict).",
+      "No imports. No file/network I/O. Only basic Python + simple builtins.",
+      "Keep per-step reward roughly within [-10, 10]. Clip if needed.",
+      "Include components_dict with numeric values for diagnostics.",
+      "CRITICAL: Penalties must be SUBTRACTED (use minus sign), not added!"
+    ],
+    "schema_example": {
+      "candidates": [
+        {
+          "name": "string",
+          "description": "string",
+          "code": "python code defining reward(obs, action, next_obs, info)->(float, dict)",
+          "notes": {
+            "scaling": "string",
+            "expected_effect": "string"
+          }
+        }
+      ]
+    }
+  }
+}

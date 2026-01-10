@@ -1,0 +1,11 @@
+def reward(obs, action, next_obs, info):
+    forward_vel = next_obs[0]
+    energy = sum(a**2 for a in action)
+    total = forward_vel - 0.2*energy
+    total = max(-10, min(10, total))
+    components = {
+        'forward_vel': forward_vel,
+        'energy': energy,
+        'total': total
+    }
+    return total, components

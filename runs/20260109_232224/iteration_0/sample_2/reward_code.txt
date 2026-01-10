@@ -1,0 +1,21 @@
+def reward(obs, action, next_obs, info):
+    forward_reward = 4 * obs[2]
+    accel = next_obs[2] - obs[2]
+    forward_acc_reward = 2 * accel
+    stability_penalty = 3 * abs(obs[0])
+    action_penalty = 0.02 * (abs(action[0]) + abs(action[1]) + abs(action[2]) + abs(action[3]))
+    right_contact = obs[8]
+    left_contact = obs[13]
+    contact_reward = 1.0 if right_contact != left_contact else 0.0
+    total = forward_reward + forward_acc_reward - stability_penalty - action_penalty + contact_reward
+    if total > 10: total = 10
+    if total < -10: total = -10
+    components = {
+        "forward_reward": forward_reward,
+        "forward_acc_reward": forward_acc_reward,
+        "stability_penalty": stability_penalty,
+        "action_penalty": action_penalty,
+        "contact_reward": contact_reward,
+        "total": total
+    }
+    return total, components

@@ -1,0 +1,9 @@
+{
+  "name": "Forward + Alive + Torque (Low) + Height + Contact (High)",
+  "description": "Higher contact reward and lower torque for balanced gait.",
+  "code": "def reward(obs, action, next_obs, info):\n    forward = next_obs[0] - obs[0]\n    alive = 1.0\n    torque = sum(abs(a) for a in action) * 0.05\n    height = next_obs[5]\n    height_penalty = 0.5 if height < 0.5 else 0.0\n    contact = next_obs[2]\n    contact_reward = 1.0 if contact > 0.5 else 0.0\n    total = forward + alive - torque - height_penalty + contact_reward\n    if total > 10: total = 10\n    if total < -10: total = -10\n    components = {'forward': forward, 'alive': alive, 'torque': torque, 'height': height, 'height_penalty': height_penalty, 'contact': contact, 'contact_reward': contact_reward, 'total': total}\n    return total, components",
+  "notes": {
+    "scaling": "Higher contact reward and lower torque.",
+    "expected_effect": "Strong encouragement for foot contact, balanced energy use."
+  }
+}

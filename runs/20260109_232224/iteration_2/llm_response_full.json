@@ -1,0 +1,49 @@
+{
+  "candidates": [
+    {
+      "name": "ForwardSpeed+Contact",
+      "description": "Reward forward speed and foot contact, penalize action effort and velocity magnitude.",
+      "code": "def reward(obs, action, next_obs, info):\n    # Forward displacement\n    delta_x = next_obs[0] - obs[0]\n    forward_reward = 0.5 * delta_x\n    # Forward acceleration\n    delta_vx = next_obs[2] - obs[2]\n    forward_acc_reward = 0.5 * delta_vx\n    # Stability penalty: high linear velocities\n    stability_penalty = 0.5 * abs(next_obs[2]) + 0.5 * abs(next_obs[3])\n    # Action effort penalty\n    action_penalty = 0.01 * sum(abs(a) for a in action)\n    # Foot contact reward (indices 6–9 contain contact sensors)\n    contact_reward = 0.5 * sum(next_obs[6:10])\n    total = forward_reward + forward_acc_reward + contact_reward - stability_penalty - action_penalty\n    # Clip to [-10, 10]\n    if total > 10.0:\n        total = 10.0\n    elif total < -10.0:\n        total = -10.0\n    return total, {\"forward_reward\": forward_reward,\n                    \"forward_acc_reward\": forward_acc_reward,\n                    \"stability_penalty\": stability_penalty,\n                    \"action_penalty\": action_penalty,\n                    \"contact_reward\": contact_reward,\n                    \"total\": total}\n",
+      "notes": {
+        "scaling": "0.5 for forward terms, 0.5 for penalties, 0.01 for action, 0.5 for contact",
+        "expected_effect": "Encourages steady forward motion with moderate foot contact while discouraging large actions and high velocities."
+      }
+    },
+    {
+      "name": "VelocityMagnitudePenalty",
+      "description": "Adds penalty for high forward velocity to keep the walker from going too fast.",
+      "code": "def reward(obs, action, next_obs, info):\n    delta_x = next_obs[0] - obs[0]\n    forward_reward = 0.5 * delta_x\n    delta_vx = next_obs[2] - obs[2]\n    forward_acc_reward = 0.5 * delta_vx\n    stability_penalty = 0.5 * abs(next_obs[2]) + 0.5 * abs(next_obs[3])\n    action_penalty = 0.01 * sum(abs(a) for a in action)\n    contact_reward = 0.5 * sum(next_obs[6:10])\n    velocity_penalty = 0.5 * abs(next_obs[2])\n    total = forward_reward + forward_acc_reward + contact_reward - stability_penalty - action_penalty - velocity_penalty\n    if total > 10.0:\n        total = 10.0\n    elif total < -10.0:\n        total = -10.0\n    return total, {\"forward_reward\": forward_reward,\n                    \"forward_acc_reward\": forward_acc_reward,\n                    \"stability_penalty\": stability_penalty,\n                    \"action_penalty\": action_penalty,\n                    \"contact_reward\": contact_reward,\n                    \"velocity_penalty\": velocity_penalty,\n                    \"total\": total}\n",
+      "notes": {
+        "scaling": "0.5 for forward terms, 0.5 for penalties, 0.01 for action, 0.5 for contact and velocity penalty",
+        "expected_effect": "Encourages forward progress but limits excessive speed, keeping the walker realistic."
+      }
+    },
+    {
+      "name": "SmoothAccelerationPenalty",
+      "description": "Penalizes large changes in forward acceleration to promote smooth motion.",
+      "code": "def reward(obs, action, next_obs, info):\n    delta_x = next_obs[0] - obs[0]\n    forward_reward = 0.5 * delta_x\n    delta_vx = next_obs[2] - obs[2]\n    forward_acc_reward = 0.5 * delta_vx\n    stability_penalty = 0.5 * abs(next_obs[2]) + 0.5 * abs(next_obs[3])\n    action_penalty = 0.01 * sum(abs(a) for a in action)\n    contact_reward = 0.5 * sum(next_obs[6:10])\n    smooth_penalty = 0.5 * abs(delta_vx)\n    total = forward_reward + forward_acc_reward + contact_reward - stability_penalty - action_penalty - smooth_penalty\n    if total > 10.0:\n        total = 10.0\n    elif total < -10.0:\n        total = -10.0\n    return total, {\"forward_reward\": forward_reward,\n                    \"forward_acc_reward\": forward_acc_reward,\n                    \"stability_penalty\": stability_penalty,\n                    \"action_penalty\": action_penalty,\n                    \"contact_reward\": contact_reward,\n                    \"smooth_penalty\": smooth_penalty,\n                    \"total\": total}\n",
+      "notes": {
+        "scaling": "0.5 for forward terms, 0.5 for penalties, 0.01 for action, 0.5 for contact and smooth penalty",
+        "expected_effect": "Promotes smooth gait by discouraging jerky changes in acceleration."
+      }
+    },
+    {
+      "name": "ConditionalContactReward",
+      "description": "Rewards foot contact only when the walker is moving forward.",
+      "code": "def reward(obs, action, next_obs, info):\n    delta_x = next_obs[0] - obs[0]\n    forward_reward = 0.5 * delta_x\n    delta_vx = next_obs[2] - obs[2]\n    forward_acc_reward = 0.5 * delta_vx\n    stability_penalty = 0.5 * abs(next_obs[2]) + 0.5 * abs(next_obs[3])\n    action_penalty = 0.01 * sum(abs(a) for a in action)\n    contact_reward = 0.5 * sum(next_obs[6:10]) if forward_reward > 0 else 0.0\n    total = forward_reward + forward_acc_reward + contact_reward - stability_penalty - action_penalty\n    if total > 10.0:\n        total = 10.0\n    elif total < -10.0:\n        total = -10.0\n    return total, {\"forward_reward\": forward_reward,\n                    \"forward_acc_reward\": forward_acc_reward,\n                    \"stability_penalty\": stability_penalty,\n                    \"action_penalty\": action_penalty,\n                    \"contact_reward\": contact_reward,\n                    \"total\": total}\n",
+      "notes": {
+        "scaling": "0.5 for forward terms, 0.5 for penalties, 0.01 for action, conditional 0.5 for contact",
+        "expected_effect": "Encourages forward motion while discouraging unnecessary foot contacts when the walker is stationary."
+      }
+    },
+    {
+      "name": "UprightPenalty",
+      "description": "Adds penalties for being too low or too tilted to encourage upright walking.",
+      "code": "def reward(obs, action, next_obs, info):\n    delta_x = next_obs[0] - obs[0]\n    forward_reward = 0.5 * delta_x\n    delta_vx = next_obs[2] - obs[2]\n    forward_acc_reward = 0.5 * delta_vx\n    stability_penalty = 0.5 * abs(next_obs[2]) + 0.5 * abs(next_obs[3])\n    action_penalty = 0.01 * sum(abs(a) for a in action)\n    contact_reward = 0.5 * sum(next_obs[6:10])\n    upright_penalty = 0.5 * abs(next_obs[1]) + 0.5 * abs(next_obs[4])\n    total = forward_reward + forward_acc_reward + contact_reward - stability_penalty - action_penalty - upright_penalty\n    if total > 10.0:\n        total = 10.0\n    elif total < -10.0:\n        total = -10.0\n    return total, {\"forward_reward\": forward_reward,\n                    \"forward_acc_reward\": forward_acc_reward,\n                    \"stability_penalty\": stability_penalty,\n                    \"action_penalty\": action_penalty,\n                    \"contact_reward\": contact_reward,\n                    \"upright_penalty\": upright_penalty,\n                    \"total\": total}\n",
+      "notes": {
+        "scaling": "0.5 for forward terms, 0.5 for penalties, 0.01 for action, 0.5 for contact and upright penalty",
+        "expected_effect": "Encourages the walker to stay upright and maintain a reasonable height while moving."
+      }
+    }
+  ]
+}

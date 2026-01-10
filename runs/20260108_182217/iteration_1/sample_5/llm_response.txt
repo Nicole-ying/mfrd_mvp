@@ -1,0 +1,9 @@
+{
+  "name": "Forward + Height Penalty + Action Penalty + Joint Velocity Penalty",
+  "description": "Promotes forward motion, upright posture, minimal action usage, and smooth joint dynamics.",
+  "code": "def reward(obs, action, next_obs, info):\n    forward = next_obs[0] - obs[0]\n    height = next_obs[2]\n    height_penalty = 0.0 if height > 0.7 else 1.0 - height\n    action_penalty = sum(abs(a) for a in action) * 0.1\n    joint_vel = abs(next_obs[1]) + abs(next_obs[3])\n    joint_penalty = joint_vel * 0.1\n    total = forward + height_penalty + action_penalty + joint_penalty\n    if total > 10:\n        total = 10\n    if total < -10:\n        total = -10\n    components = {\n        'forward': forward,\n        'height': height,\n        'height_penalty': height_penalty,\n        'action_penalty': action_penalty,\n        'joint_vel': joint_vel,\n        'joint_penalty': joint_penalty,\n        'total': total\n    }\n    return total, components",
+  "notes": {
+    "scaling": "moderate",
+    "expected_effect": "Encourages efficient, smooth, upright walking with forward progress while keeping rewards bounded. Reward clipped to [-10,10]."
+  }
+}

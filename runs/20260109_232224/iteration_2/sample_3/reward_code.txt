@@ -1,0 +1,19 @@
+def reward(obs, action, next_obs, info):
+    delta_x = next_obs[0] - obs[0]
+    forward_reward = 0.5 * delta_x
+    delta_vx = next_obs[2] - obs[2]
+    forward_acc_reward = 0.5 * delta_vx
+    stability_penalty = 0.5 * abs(next_obs[2]) + 0.5 * abs(next_obs[3])
+    action_penalty = 0.01 * sum(abs(a) for a in action)
+    contact_reward = 0.5 * sum(next_obs[6:10]) if forward_reward > 0 else 0.0
+    total = forward_reward + forward_acc_reward + contact_reward - stability_penalty - action_penalty
+    if total > 10.0:
+        total = 10.0
+    elif total < -10.0:
+        total = -10.0
+    return total, {"forward_reward": forward_reward,
+                    "forward_acc_reward": forward_acc_reward,
+                    "stability_penalty": stability_penalty,
+                    "action_penalty": action_penalty,
+                    "contact_reward": contact_reward,
+                    "total": total}

@@ -1,0 +1,9 @@
+{
+  "name": "Forward + Alive + Torque + Height Penalty",
+  "description": "Combines torque and height penalties.",
+  "code": "def reward(obs, action, next_obs, info):\n    forward = next_obs[0] - obs[0]\n    alive = 1.0\n    torque = sum(abs(a) for a in action) * 0.1\n    height = next_obs[5]\n    height_penalty = 1.0 if height < 0.5 else 0.0\n    total = forward + alive - torque - height_penalty\n    if total > 10: total = 10\n    if total < -10: total = -10\n    components = {'forward': forward, 'alive': alive, 'torque': torque, 'height': height, 'height_penalty': height_penalty, 'total': total}\n    return total, components",
+  "notes": {
+    "scaling": "Combines torque and height penalties.",
+    "expected_effect": "Encourages efficient, upright walking."
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "name": "High-Speed+Acceleration+Contact",
+  "description": "Strongly rewards high speed and acceleration, with moderate penalties for velocity change and action effort.",
+  "code": "def reward(obs, action, next_obs, info):\n    forward_reward = 5 * obs[2]\n    forward_acc_reward = 3 * (next_obs[2] - obs[2])\n    contact_reward = 1 * (obs[4] + obs[5])\n    stability_penalty = 0.6 * abs(obs[2] - next_obs[2])\n    action_penalty = 0.07 * sum(abs(a) for a in action)\n    total = forward_reward + forward_acc_reward + contact_reward - stability_penalty - action_penalty\n    total = max(-10, min(10, total))\n    return total, {\n        'forward_reward': forward_reward,\n        'forward_acc_reward': forward_acc_reward,\n        'stability_penalty': stability_penalty,\n        'action_penalty': action_penalty,\n        'contact_reward': contact_reward,\n        'total': total\n    }",
+  "notes": {
+    "scaling": "Aggressive scaling of speed and acceleration; penalties moderate.",
+    "expected_effect": "Drives the agent to achieve high forward velocity while keeping motion smooth and energy efficient."
+  }
+}

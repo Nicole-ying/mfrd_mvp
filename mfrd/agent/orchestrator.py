@@ -10,7 +10,7 @@ from mfrd.llm.openai_client import OpenAIClient
 from mfrd.llm.ollama_client import OllamaClient
 from mfrd.agent.prompts import SYSTEM_PROMPT, build_user_prompt
 from mfrd.agent.controller import Controller
-from mfrd.agent.summarize import read_monitor_returns, component_stats_from_values, make_reflection_bullets
+from mfrd.agent.summarize import read_monitor_returns, component_stats_from_values, make_reflection_bullets, make_llm_reflection
 from mfrd.memory.stm import ShortTermMemory
 from mfrd.memory.ltm import LongTermMemory
 from mfrd.memory.schemas import CandidateCard, ReflectionNote, DecisionTrace, LTMEntry
@@ -261,7 +261,6 @@ class MFRDOrchestrator:
                     card.__dict__["_model_obj"] = model
                     card.__dict__["_sample_dir"] = sample_dir
                     cards.append(card)
-                    save_json(os.path.join(sample_dir, "evals.json"), evals)
                 except Exception as e:
                     card.failure_tag = "train_or_eval_error"
                     card.failure_detail = str(e) + "\n" + traceback.format_exc()
@@ -344,22 +343,55 @@ class MFRDOrchestrator:
             fail_keep = bad[: self.cfg.stm_keep_failures]
             self.stm.set_candidates(top_keep, fail_keep)
 
-            if top_keep:
-                best = top_keep[0]
-                gt = best.metrics.final_gt_eval_mean_return if best.metrics.final_gt_eval_mean_return is not None else (best.metrics.gt_eval_mean_return or float("nan"))
-                notes = []
-                if best.metrics.gt_eval_std_return is not None:
-                    notes.append(f"Short GT std: {best.metrics.gt_eval_std_return:.2f}")
-                if best.metrics.final_gt_eval_std_return is not None:
-                    notes.append(f"Final GT std: {best.metrics.final_gt_eval_std_return:.2f}")
-                bullets = make_reflection_bullets(best.component_stats, gt, notes)
+            # Generate reflection (LLM-based or rule-based)
+            if self.cfg.llm.use_llm_reflection:
+                console.print("[yellow]Generating LLM-based reflection...[/yellow]")
+                try:
+                    bullets = make_llm_reflection(
+                        self.llm,
+                        top_keep,
+                        fail_keep,
+                        self.cfg.env_id,
+                        it
+                    )
+                    console.print("[green]✓ LLM reflection generated[/green]")
+                except Exception as e:
+                    console.print(f"[red]✗ LLM reflection failed: {e}[/red]")
+                    console.print("[yellow]Falling back to rule-based reflection[/yellow]")
+                    # Fallback to rule-based reflection
+                    if top_keep:
+                        best = top_keep[0]
+                        gt = best.metrics.final_gt_eval_mean_return if best.metrics.final_gt_eval_mean_return is not None else (best.metrics.gt_eval_mean_return or float("nan"))
+                        notes = []
+                        if best.metrics.gt_eval_std_return is not None:
+                            notes.append(f"Short GT std: {best.metrics.gt_eval_std_return:.2f}")
+                        if best.metrics.final_gt_eval_std_return is not None:
+                            notes.append(f"Final GT std: {best.metrics.final_gt_eval_std_return:.2f}")
+                        bullets = make_reflection_bullets(best.component_stats, gt, notes)
+                    else:
+                        bullets = ["No successful candidates. Next iteration: increase K, simplify reward, clip magnitudes."]
             else:
-                bullets = ["No successful candidates. Next iteration: increase K, simplify reward, clip magnitudes."]
+                # Use rule-based reflection
+                if top_keep:
+                    best = top_keep[0]
+                    gt = best.metrics.final_gt_eval_mean_return if best.metrics.final_gt_eval_mean_return is not None else (best.metrics.gt_eval_mean_return or float("nan"))
+                    notes = []
+                    if best.metrics.gt_eval_std_return is not None:
+                        notes.append(f"Short GT std: {best.metrics.gt_eval_std_return:.2f}")
+                    if best.metrics.final_gt_eval_std_return is not None:
+                        notes.append(f"Final GT std: {best.metrics.final_gt_eval_std_return:.2f}")
+                    bullets = make_reflection_bullets(best.component_stats, gt, notes)
+                else:
+                    bullets = ["No successful candidates. Next iteration: increase K, simplify reward, clip magnitudes."]
 
             self.stm.set_reflection(ReflectionNote(iteration=it, bullets=bullets))
             self.stm.save()
 
-            console.print("[bold]Top candidates:[/bold]")
+            console.print("[bold cyan]Reflection:[/bold cyan]")
+            for bullet in bullets:
+                console.print(f"  • {bullet}")
+
+            console.print("\n[bold]Top candidates:[/bold]")
             for c in top_keep:
                 score = c.metrics.final_gt_eval_mean_return if c.metrics.final_gt_eval_mean_return is not None else c.metrics.gt_eval_mean_return
                 console.print(f"- {c.cand_id} | fitness≈{score:.2f}")

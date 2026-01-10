@@ -1,0 +1,9 @@
+{
+  "name": "Basic Forward + Stability + Action + Alternating Contact",
+  "description": "Reward forward speed, penalize tilt and motor use, reward alternating leg contact.",
+  "code": "def reward(obs, action, next_obs, info):\n    forward_reward = 4 * obs[2]\n    stability_penalty = 3 * abs(obs[0])\n    action_penalty = 0.02 * (abs(action[0]) + abs(action[1]) + abs(action[2]) + abs(action[3]))\n    right_contact = obs[8]\n    left_contact = obs[13]\n    contact_reward = 1.0 if right_contact != left_contact else 0.0\n    total = forward_reward - stability_penalty - action_penalty + contact_reward\n    if total > 10: total = 10\n    if total < -10: total = -10\n    components = {\n        \"forward_reward\": forward_reward,\n        \"stability_penalty\": stability_penalty,\n        \"action_penalty\": action_penalty,\n        \"contact_reward\": contact_reward,\n        \"total\": total\n    }\n    return total, components",
+  "notes": {
+    "scaling": "Weights chosen to keep per-step reward in [-10,10]",
+    "expected_effect": "Encourages forward motion, upright posture, low motor effort, and natural stepping"
+  }
+}

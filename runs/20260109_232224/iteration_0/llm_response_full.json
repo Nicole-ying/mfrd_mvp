@@ -1,0 +1,76 @@
+{
+  "candidates": [
+    {
+      "name": "Basic Forward + Stability + Action + Alternating Contact",
+      "description": "Reward forward speed, penalize tilt and motor use, reward alternating leg contact.",
+      "code": "def reward(obs, action, next_obs, info):\n    forward_reward = 4 * obs[2]\n    stability_penalty = 3 * abs(obs[0])\n    action_penalty = 0.02 * (abs(action[0]) + abs(action[1]) + abs(action[2]) + abs(action[3]))\n    right_contact = obs[8]\n    left_contact = obs[13]\n    contact_reward = 1.0 if right_contact != left_contact else 0.0\n    total = forward_reward - stability_penalty - action_penalty + contact_reward\n    if total > 10: total = 10\n    if total < -10: total = -10\n    components = {\n        \"forward_reward\": forward_reward,\n        \"stability_penalty\": stability_penalty,\n        \"action_penalty\": action_penalty,\n        \"contact_reward\": contact_reward,\n        \"total\": total\n    }\n    return total, components",
+      "notes": {
+        "scaling": "Weights chosen to keep per-step reward in [-10,10]",
+        "expected_effect": "Encourages forward motion, upright posture, low motor effort, and natural stepping"
+      }
+    },
+    {
+      "name": "With Lidar Obstacle Penalty",
+      "description": "Adds penalty for nearby obstacles detected by lidar.",
+      "code": "def reward(obs, action, next_obs, info):\n    forward_reward = 4 * obs[2]\n    stability_penalty = 3 * abs(obs[0])\n    action_penalty = 0.02 * (abs(action[0]) + abs(action[1]) + abs(action[2]) + abs(action[3]))\n    right_contact = obs[8]\n    left_contact = obs[13]\n    contact_reward = 1.0 if right_contact != left_contact else 0.0\n    lidar_penalty = 0.2 * sum(max(0, 1 - r) for r in obs[14:24])\n    total = forward_reward - stability_penalty - action_penalty - lidar_penalty + contact_reward\n    if total > 10: total = 10\n    if total < -10: total = -10\n    components = {\n        \"forward_reward\": forward_reward,\n        \"stability_penalty\": stability_penalty,\n        \"action_penalty\": action_penalty,\n        \"lidar_penalty\": lidar_penalty,\n        \"contact_reward\": contact_reward,\n        \"total\": total\n    }\n    return total, components",
+      "notes": {
+        "scaling": "Lidar penalty scaled to avoid dominating reward",
+        "expected_effect": "Discourages walking too close to obstacles"
+      }
+    },
+    {
+      "name": "Add Forward Acceleration Reward",
+      "description": "Encourages not just speed but also increasing speed.",
+      "code": "def reward(obs, action, next_obs, info):\n    forward_reward = 4 * obs[2]\n    accel = next_obs[2] - obs[2]\n    forward_acc_reward = 2 * accel\n    stability_penalty = 3 * abs(obs[0])\n    action_penalty = 0.02 * (abs(action[0]) + abs(action[1]) + abs(action[2]) + abs(action[3]))\n    right_contact = obs[8]\n    left_contact = obs[13]\n    contact_reward = 1.0 if right_contact != left_contact else 0.0\n    total = forward_reward + forward_acc_reward - stability_penalty - action_penalty + contact_reward\n    if total > 10: total = 10\n    if total < -10: total = -10\n    components = {\n        \"forward_reward\": forward_reward,\n        \"forward_acc_reward\": forward_acc_reward,\n        \"stability_penalty\": stability_penalty,\n        \"action_penalty\": action_penalty,\n        \"contact_reward\": contact_reward,\n        \"total\": total\n    }\n    return total, components",
+      "notes": {
+        "scaling": "Acceleration reward small to keep within bounds",
+        "expected_effect": "Encourages smooth acceleration rather than sudden bursts"
+      }
+    },
+    {
+      "name": "Squared Hull Angle Penalty",
+      "description": "Uses squared tilt penalty for stronger upright incentive.",
+      "code": "def reward(obs, action, next_obs, info):\n    forward_reward = 4 * obs[2]\n    stability_penalty = 5 * (obs[0] ** 2)\n    action_penalty = 0.02 * (abs(action[0]) + abs(action[1]) + abs(action[2]) + abs(action[3]))\n    right_contact = obs[8]\n    left_contact = obs[13]\n    contact_reward = 1.0 if right_contact != left_contact else 0.0\n    total = forward_reward - stability_penalty - action_penalty + contact_reward\n    if total > 10: total = 10\n    if total < -10: total = -10\n    components = {\n        \"forward_reward\": forward_reward,\n        \"stability_penalty\": stability_penalty,\n        \"action_penalty\": action_penalty,\n        \"contact_reward\": contact_reward,\n        \"total\": total\n    }\n    return total, components",
+      "notes": {
+        "scaling": "Squared penalty steepens penalty for large tilt",
+        "expected_effect": "Strongly discourages falling or large leaning"
+      }
+    },
+    {
+      "name": "Contact Difference Reward",
+      "description": "Rewards any difference in leg contact (one leg on ground, one in air).",
+      "code": "def reward(obs, action, next_obs, info):\n    forward_reward = 4 * obs[2]\n    stability_penalty = 3 * abs(obs[0])\n    action_penalty = 0.02 * (abs(action[0]) + abs(action[1]) + abs(action[2]) + abs(action[3]))\n    right_contact = obs[8]\n    left_contact = obs[13]\n    contact_reward = 2.0 * abs(right_contact - left_contact)\n    total = forward_reward - stability_penalty - action_penalty + contact_reward\n    if total > 10: total = 10\n    if total < -10: total = -10\n    components = {\n        \"forward_reward\": forward_reward,\n        \"stability_penalty\": stability_penalty,\n        \"action_penalty\": action_penalty,\n        \"contact_reward\": contact_reward,\n        \"total\": total\n    }\n    return total, components",
+      "notes": {
+        "scaling": "Large contact reward to encourage alternation",
+        "expected_effect": "Promotes natural stepping gait"
+      }
+    },
+    {
+      "name": "Both Legs Contact Reward",
+      "description": "Rewards when both legs are on the ground simultaneously.",
+      "code": "def reward(obs, action, next_obs, info):\n    forward_reward = 4 * obs[2]\n    stability_penalty = 3 * abs(obs[0])\n    action_penalty = 0.02 * (abs(action[0]) + abs(action[1]) + abs(action[2]) + abs(action[3]))\n    right_contact = obs[8]\n    left_contact = obs[13]\n    contact_reward = 0.5 if right_contact and left_contact else 0.0\n    total = forward_reward - stability_penalty - action_penalty + contact_reward\n    if total > 10: total = 10\n    if total < -10: total = -10\n    components = {\n        \"forward_reward\": forward_reward,\n        \"stability_penalty\": stability_penalty,\n        \"action_penalty\": action_penalty,\n        \"contact_reward\": contact_reward,\n        \"total\": total\n    }\n    return total, components",
+      "notes": {
+        "scaling": "Small reward to avoid standing still",
+        "expected_effect": "Encourages keeping both feet on ground during stance phase"
+      }
+    },
+    {
+      "name": "Aggressive Scaling",
+      "description": "Higher forward reward and penalties for tighter bounds.",
+      "code": "def reward(obs, action, next_obs, info):\n    forward_reward = 6 * obs[2]\n    stability_penalty = 4 * abs(obs[0])\n    action_penalty = 0.03 * (abs(action[0]) + abs(action[1]) + abs(action[2]) + abs(action[3]))\n    right_contact = obs[8]\n    left_contact = obs[13]\n    contact_reward = 1.0 if right_contact != left_contact else 0.0\n    total = forward_reward - stability_penalty - action_penalty + contact_reward\n    if total > 10: total = 10\n    if total < -10: total = -10\n    components = {\n        \"forward_reward\": forward_reward,\n        \"stability_penalty\": stability_penalty,\n        \"action_penalty\": action_penalty,\n        \"contact_reward\": contact_reward,\n        \"total\": total\n    }\n    return total, components",
+      "notes": {
+        "scaling": "Aggressive weights but clipped to keep reward in [-10,10]",
+        "expected_effect": "Faster learning due to stronger signals"
+      }
+    },
+    {
+      "name": "Speed Penalty for Overshoot",
+      "description": "Penalizes excessive forward velocity to keep stable walking.",
+      "code": "def reward(obs, action, next_obs, info):\n    forward_reward = 4 * obs[2]\n    speed_penalty = 0.5 * (abs(obs[2]) - 1.0) if abs(obs[2]) > 1.0 else 0.0\n    stability_penalty = 3 * abs(obs[0])\n    action_penalty = 0.02 * (abs(action[0]) + abs(action[1]) + abs(action[2]) + abs(action[3]))\n    right_contact = obs[8]\n    left_contact = obs[13]\n    contact_reward = 1.0 if right_contact != left_contact else 0.0\n    total = forward_reward - speed_penalty - stability_penalty - action_penalty + contact_reward\n    if total > 10: total = 10\n    if total < -10: total = -10\n    components = {\n        \"forward_reward\": forward_reward,\n        \"speed_penalty\": speed_penalty,\n        \"stability_penalty\": stability_penalty,\n        \"action_penalty\": action_penalty,\n        \"contact_reward\": contact_reward,\n        \"total\": total\n    }\n    return total, components",
+      "notes": {
+        "scaling": "Penalty only applied when speed exceeds 1.0",
+        "expected_effect": "Encourages moderate walking speed and stability"
+      }
+    }
+  ]
+}

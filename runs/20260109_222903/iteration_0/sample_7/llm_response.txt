@@ -1,0 +1,9 @@
+{
+  "name": "Minimal Angle & Energy",
+  "description": "Strongly penalizes both large angles and high energy to produce a very efficient, upright walker.",
+  "code": "def reward(obs, action, next_obs, info):\n    forward_vel = next_obs[0]\n    angle = next_obs[2]\n    energy = sum(a**2 for a in action)\n    angle_penalty = -2.0*abs(angle)\n    energy_penalty = -0.05*energy\n    total = forward_vel + angle_penalty + energy_penalty\n    total = max(-10, min(10, total))\n    components = {\n        'forward_vel': forward_vel,\n        'angle': angle,\n        'energy': energy,\n        'angle_penalty': angle_penalty,\n        'energy_penalty': energy_penalty,\n        'total': total\n    }\n    return total, components",
+  "notes": {
+    "scaling": "clip to [-10,10]",
+    "expected_effect": "encourages upright, low-energy walking"
+  }
+}

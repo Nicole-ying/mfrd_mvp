@@ -1,0 +1,9 @@
+{
+  "name": "Full Shaped Reward with Torque Squared Penalty",
+  "description": "Adds torque squared penalty for fine-grained energy control.",
+  "code": "def reward(obs, action, next_obs, info):\n    forward = next_obs[0] - obs[0]\n    alive = 1.0\n    torque = sum(abs(a) for a in action) * 0.1\n    torque_sq = sum(a*a for a in action) * 0.01\n    height = next_obs[5]\n    height_penalty = 1.0 if height < 0.5 else 0.0\n    contact = next_obs[2]\n    contact_reward = 0.5 if contact > 0.5 else 0.0\n    total = forward + alive - torque - torque_sq - height_penalty + contact_reward\n    if total > 10: total = 10\n    if total < -10: total = -10\n    components = {'forward': forward, 'alive': alive, 'torque': torque, 'torque_sq': torque_sq, 'height': height, 'height_penalty': height_penalty, 'contact': contact, 'contact_reward': contact_reward, 'total': total}\n    return total, components",
+  "notes": {
+    "scaling": "Full shaped reward with torque squared penalty.",
+    "expected_effect": "Fine-grained control of energy and stability."
+  }
+}

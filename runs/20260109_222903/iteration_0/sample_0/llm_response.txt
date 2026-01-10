@@ -1,0 +1,9 @@
+{
+  "name": "Basic Shaped Reward",
+  "description": "Encourages forward motion, penalizes energy use, and discourages falling based on body angle.",
+  "code": "def reward(obs, action, next_obs, info):\n    # extract key components from next observation\n    forward_vel = next_obs[0]\n    lateral_vel = next_obs[1]\n    angle = next_obs[2]\n    # compute energy expenditure\n    energy = sum(a**2 for a in action)\n    # penalty if body is too tilted (possible fall)\n    fall_penalty = 0.0\n    if abs(angle) > 0.5:\n        fall_penalty = -5.0\n    # total reward\n    total = forward_vel - 0.1*energy + fall_penalty\n    # clip to [-10, 10]\n    total = max(-10, min(10, total))\n    components = {\n        'forward_vel': forward_vel,\n        'lateral_vel': lateral_vel,\n        'angle': angle,\n        'energy': energy,\n        'fall_penalty': fall_penalty,\n        'total': total\n    }\n    return total, components",
+  "notes": {
+    "scaling": "clip to [-10,10]",
+    "expected_effect": "encourages forward speed, discourages high energy and falling"
+  }
+}

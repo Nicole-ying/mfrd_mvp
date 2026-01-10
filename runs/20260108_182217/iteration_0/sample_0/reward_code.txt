@@ -1,0 +1,7 @@
+def reward(obs, action, next_obs, info):
+    forward = next_obs[0] - obs[0]
+    total = forward
+    if total > 10: total = 10
+    if total < -10: total = -10
+    components = {'forward': forward, 'total': total}
+    return total, components
