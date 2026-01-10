@@ -1,5 +1,5 @@
 from __future__ import annotations
-import os, csv, math
+import os, csv, math, json
 from typing import Dict, List
 import numpy as np
 from mfrd.memory.schemas import ComponentStats
@@ -48,9 +48,17 @@ def make_reflection_bullets(component_stats: Dict[str, ComponentStats], gt_mean:
             bullets.append(f"Component '{k}' magnitude large (mean={s.mean:.2f}). Consider rescaling/clipping.")
     if not component_stats:
         bullets.append("No component stats recorded; ensure reward() returns (total, components_dict) numeric.")
-    return bullets[:12]
+    return _normalize_bullets(bullets)
 
-def make_llm_reflection(llm_client, top_candidates: List, kept_failures: List, env_id: str, iteration: int) -> List[str]:
+def make_llm_reflection(
+    llm_client,
+    top_candidates: List,
+    kept_failures: List,
+    env_id: str,
+    iteration: int,
+    previous_state: Dict | None = None,
+    memory_pack: Dict | None = None,
+) -> List[str]:
     """
     Use LLM to generate insightful reflection based on iteration results.
     
@@ -65,90 +73,75 @@ def make_llm_reflection(llm_client, top_candidates: List, kept_failures: List, e
         List of reflection bullets
     """
     if not top_candidates:
-        return ["No successful candidates. Next iteration: increase K, simplify reward, clip magnitudes."]
-    
-    # Prepare data for LLM
+        return _normalize_bullets(["No successful candidates. Next iteration: increase K, simplify reward, clip magnitudes."])
+
     best = top_candidates[0]
-    
-    # Build analysis context
+    all_candidates = top_candidates + kept_failures
+    fitness_scores = [
+        c.metrics.gt_eval_mean_return
+        for c in top_candidates
+        if c.metrics.gt_eval_mean_return is not None
+    ]
+    fitness_summary = {
+        "count_success": len(top_candidates),
+        "count_failures": len(kept_failures),
+        "best_fitness": max(fitness_scores) if fitness_scores else None,
+        "mean_fitness": float(np.mean(fitness_scores)) if fitness_scores else None,
+        "median_fitness": float(np.median(fitness_scores)) if fitness_scores else None,
+    }
     analysis_data = {
         "iteration": iteration,
         "env_id": env_id,
-        "best_candidate": {
-            "name": best.name,
-            "description": best.description,
-            "code": best.code,
-            "fitness_score": best.metrics.gt_eval_mean_return,
-            "fitness_std": best.metrics.gt_eval_std_return,
-            "shaped_reward": best.metrics.shaped_train_mean_ep_return,
-            "component_stats": {k: {"mean": v.mean, "std": v.std, "min": v.min, "max": v.max} 
-                               for k, v in best.component_stats.items()},
-        },
-        "all_candidates_performance": [
-            {
-                "name": c.name,
-                "fitness_score": c.metrics.gt_eval_mean_return,
-                "failure": c.failure_tag
-            }
-            for c in (top_candidates + kept_failures)
-        ],
+        "best_candidate": _candidate_summary(best, include_code=True),
+        "candidate_summaries": [_candidate_summary(c, include_code=False) for c in all_candidates],
         "failures": [
             {
                 "name": f.name,
                 "failure_tag": f.failure_tag,
-                "failure_detail": f.failure_detail[:200] if f.failure_detail else None
+                "failure_detail": f.failure_detail[:300] if f.failure_detail else None,
             }
             for f in kept_failures
-        ] if kept_failures else []
+        ],
+        "fitness_summary": fitness_summary,
+        "previous_iteration": _previous_iteration_summary(previous_state),
+        "memory_pack": memory_pack or {},
     }
     
     # Build prompt for LLM
-    system_prompt = """You are an expert in reinforcement learning and reward shaping. 
-Your task is to analyze the results of a reward function iteration and provide insightful, actionable feedback.
+    system_prompt = """You are an expert in reinforcement learning and reward shaping.
+Your task is to analyze iteration results and produce a compact reflection that can guide the next iteration.
 
 Focus on:
-1. Identifying potential bugs or design flaws in the reward function
-2. Analyzing component statistics for anomalies
-3. Suggesting concrete improvements for the next iteration
-4. Detecting common mistakes (e.g., penalties being added instead of subtracted)
+1. Cross-candidate trends (what improved vs regressed)
+2. Component statistics anomalies and scaling issues
+3. Failure modes and likely root causes
+4. Concrete, testable improvements for the next iteration
+5. Consistency with previous iteration and retrieved memory
 
-Be concise but insightful. Each bullet point should be actionable."""
+    Return 5-10 concise, actionable bullets."""
 
-    user_prompt = f"""Analyze the following iteration results for {env_id}:
+    user_prompt = f"""Analyze the iteration results for {env_id}.
+Use ALL provided data: current candidates, failures, previous iteration summary, and memory pack.
 
-**Best Candidate:**
-- Name: {analysis_data['best_candidate']['name']}
-- Description: {analysis_data['best_candidate']['description']}
-- Fitness Score: {analysis_data['best_candidate']['fitness_score']:.2f} (std: {analysis_data['best_candidate']['fitness_std']:.2f})
-- Shaped Reward: {analysis_data['best_candidate']['shaped_reward']:.2f}
+Best candidate (with code and component stats):
+{json.dumps(analysis_data['best_candidate'], ensure_ascii=False, indent=2)}
 
-**Reward Function Code:**
-```python
-{analysis_data['best_candidate']['code']}
-```
+Candidate summaries:
+{json.dumps(analysis_data['candidate_summaries'], ensure_ascii=False, indent=2)}
 
-**Component Statistics:**
-{_format_component_stats(analysis_data['best_candidate']['component_stats'])}
+Failures:
+{json.dumps(analysis_data['failures'], ensure_ascii=False, indent=2)}
 
-**All Candidates Performance:**
-{_format_candidates_performance(analysis_data['all_candidates_performance'])}
+Fitness summary:
+{json.dumps(analysis_data['fitness_summary'], ensure_ascii=False, indent=2)}
 
-**Context:**
-- Environment: {env_id} (bipedal walker, goal is to walk forward, max score ~300+)
-- Current iteration: {iteration}
-- Fitness score is the ground-truth environment reward (higher is better)
-- Shaped reward is what the agent trains on (should guide learning)
+Previous iteration summary:
+{json.dumps(analysis_data['previous_iteration'], ensure_ascii=False, indent=2)}
 
-**Common Issues to Check:**
-1. Are penalties being SUBTRACTED (not added) in the total reward?
-2. Are any components nearly constant (std ≈ 0)?
-3. Is the fitness score reasonable for this environment?
-4. Does the shaped reward correlate with fitness?
-5. Are there any obvious bugs in the reward function?
+Memory pack:
+{json.dumps(analysis_data['memory_pack'], ensure_ascii=False, indent=2)}
 
-Provide 3-5 concise, actionable reflection bullets. Format as a JSON array of strings.
-Example: ["Issue: penalty terms are being added instead of subtracted", "Suggestion: remove constant 'alive' component", "Next: try velocity-based rewards"]
-"""
+Return a JSON object with key "bullets" containing a list of 5-10 strings. Each bullet should be a distilled recommendation or diagnosis."""
 
     try:
         # Call LLM
@@ -172,9 +165,9 @@ Example: ["Issue: penalty terms are being added instead of subtracted", "Suggest
         
         # Validate and clean bullets
         if isinstance(bullets, list) and len(bullets) > 0:
-            bullets = [str(b).strip() for b in bullets if b][:8]  # Max 8 bullets
+            bullets = [str(b).strip() for b in bullets if b]
             if bullets:
-                return bullets
+                return _normalize_bullets(bullets)
     
     except Exception as e:
         print(f"Warning: LLM reflection failed: {e}")
@@ -231,3 +224,67 @@ def _extract_bullets_from_response(response: any) -> List[str]:
             return bullets
     
     return []
+
+def _normalize_bullets(bullets: List[str], min_count: int = 5, max_count: int = 10) -> List[str]:
+    cleaned = [b.strip().rstrip(".") + "." for b in bullets if b and str(b).strip()]
+    cleaned = cleaned[:max_count]
+    fallback = [
+        "Verify penalties are subtracted and reward signs align with the task objective.",
+        "Check component magnitudes and clip or rescale to keep totals within a stable range.",
+        "Remove or redesign nearly constant components to improve learning signal.",
+        "Inspect failure tags for systematic bugs (compile errors, NaNs, invalid math).",
+        "Prefer fewer, state-dependent terms and validate correlation with fitness.",
+    ]
+    idx = 0
+    while len(cleaned) < min_count and idx < len(fallback):
+        if fallback[idx] not in cleaned:
+            cleaned.append(fallback[idx])
+        idx += 1
+    return cleaned[:max_count]
+
+def _candidate_summary(card, include_code: bool = False) -> Dict:
+    stats = _top_component_stats(card.component_stats)
+    summary = {
+        "name": card.name,
+        "description": card.description,
+        "iteration": card.iteration,
+        "sample_idx": card.sample_idx,
+        "fitness_score": card.metrics.gt_eval_mean_return,
+        "fitness_std": card.metrics.gt_eval_std_return,
+        "final_fitness_score": card.metrics.final_gt_eval_mean_return,
+        "shaped_reward": card.metrics.shaped_train_mean_ep_return,
+        "failure_tag": card.failure_tag,
+        "component_stats": stats,
+    }
+    if include_code:
+        summary["code"] = card.code
+    return summary
+
+def _top_component_stats(component_stats: Dict[str, ComponentStats], top_n: int = 6) -> Dict[str, Dict[str, float]]:
+    sorted_items = sorted(component_stats.items(), key=lambda kv: -abs(kv[1].mean))
+    trimmed = {}
+    for k, v in sorted_items[:top_n]:
+        trimmed[k] = {"mean": v.mean, "std": v.std, "min": v.min, "max": v.max}
+    return trimmed
+
+def _previous_iteration_summary(previous_state: Dict | None) -> Dict:
+    if not previous_state:
+        return {}
+    prev_reflection = previous_state.get("reflection") or {}
+    prev_candidates = previous_state.get("top_candidates") or []
+    summarized = []
+    for c in prev_candidates[:3]:
+        summarized.append(
+            {
+                "name": c.get("name"),
+                "fitness_score": c.get("metrics", {}).get("gt_eval_mean_return"),
+                "final_fitness_score": c.get("metrics", {}).get("final_gt_eval_mean_return"),
+                "components": list((c.get("component_stats") or {}).keys())[:6],
+            }
+        )
+    return {
+        "iteration": previous_state.get("iteration"),
+        "reflection_bullets": prev_reflection.get("bullets") or [],
+        "top_candidates": summarized,
+        "decision": previous_state.get("decision") or {},
+    }
