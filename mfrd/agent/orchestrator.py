@@ -134,6 +134,9 @@ class MFRDOrchestrator:
 
         for it in range(self.cfg.budget.iterations):
             console.rule(f"[bold cyan]Iteration {it}[/bold cyan]")
+            previous_state = None
+            if self.stm.state is not None and it > 0:
+                previous_state = self.stm.state.model_dump()  # type: ignore
             self.stm.update_iteration(it)
             stm_dict = self.stm.state.model_dump()  # type: ignore
 
@@ -352,7 +355,9 @@ class MFRDOrchestrator:
                         top_keep,
                         fail_keep,
                         self.cfg.env_id,
-                        it
+                        it,
+                        previous_state=previous_state,
+                        memory_pack=memory_pack,
                     )
                     console.print("[green]✓ LLM reflection generated[/green]")
                 except Exception as e:
